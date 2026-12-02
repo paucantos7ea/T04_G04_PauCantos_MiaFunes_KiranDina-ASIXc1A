@@ -1,18 +1,16 @@
-/* Pantalla de PIN del dashboard estático.
- *
- * La página se abre con <body class="bloqueado">: el panel queda oculto e inerte
- * hasta introducir un PIN cuyo SHA-256("sal:PIN") coincida con una de las huellas
- * embebidas (Consultor o Técnico). El rol se recuerda solo en esta pestaña
- * (sessionStorage). Barrera de cortesía: ver la nota de app/html_builder.py. */
+/* Pantalla de acceso por PIN (Consultor / Técnico).
+ * Solo compara el SHA-256 de "sal:PIN" contra las huellas embebidas. */
 "use strict";
 
 (() => {
-  // SHA-256 en JavaScript puro (sin crypto.subtle: así funciona también con file:// y http)
   function sha256(texto) {
     const K = [];
-    let n = 2;
-    const primo = (x) => { for (let d = 2; d * d <= x; d++) if (x % d === 0) return false; return true; };
     const H = [];
+    const primo = (x) => {
+      for (let d = 2; d * d <= x; d++) if (x % d === 0) return false;
+      return true;
+    };
+    let n = 2;
     while (K.length < 64) {
       if (primo(n)) {
         if (H.length < 8) H.push((Math.pow(n, 1 / 2) * 2 ** 32) | 0);
@@ -49,70 +47,79 @@
 
   const D = JSON.parse(document.getElementById("datos").textContent);
   const ACCESO = D.acceso || { sal: "", huellas: [] };
-  const CLAVE = "monitor-rol-" + ACCESO.sal;
+  const CLAVE = "panel-it-rol-" + ACCESO.sal;
+  const ROLES = new Set(ACCESO.huellas.map((h) => h[1]));
   const $ = (s) => document.querySelector(s);
   const bloqueables = () => document.querySelectorAll("body > header, body > main, body > footer");
-  const guardar = (rol) => { try { rol ? sessionStorage.setItem(CLAVE, rol) : sessionStorage.removeItem(CLAVE); } catch (_) { /* sin almacenamiento */ } };
-  const recordado = () => { try { return sessionStorage.getItem(CLAVE); } catch (_) { return null; } };
-  const ROLES = new Set(ACCESO.huellas.map((h) => h[1]));
+
+  const guardarRol = (rol) => {
+    try { rol ? sessionStorage.setItem(CLAVE, rol) : sessionStorage.removeItem(CLAVE); } catch (_) {}
+  };
+  const leerRol = () => {
+    try { return sessionStorage.getItem(CLAVE); } catch (_) { return null; }
+  };
 
   function desbloquear(rol) {
     document.body.classList.remove("bloqueado");
-    bloqueables().forEach((n) => n.removeAttribute("inert"));
+    bloqueables().forEach((el) => el.removeAttribute("inert"));
     $("#acceso").hidden = true;
     $("#rol-activo").textContent = (rol === "Técnico" ? "🛠️ " : "👁️ ") + rol;
     $("#sesion").hidden = false;
     document.documentElement.dataset.rol = rol;
-    if (window.Dashboard) { window.Dashboard.ponerRol(rol); window.Dashboard.filtrar(); }  // Chart.js mide ya visible
+    if (window.Dashboard) {
+      window.Dashboard.ponerRol(rol);
+      window.Dashboard.redimensionarGraficos();
+    }
   }
 
-  // Tecnico es un const global de tecnico.js (no cuelga de window)
-  const auditar = (rol, accion, detalle) => { if (typeof Tecnico !== "undefined") Tecnico.auditar(rol, accion, detalle); };
-
   function bloquear() {
-    const rol = document.documentElement.dataset.rol;
-    if (rol) auditar(rol, "CIERRE_SESION", `Cierre de sesión de Modo ${rol}`);
     if (window.Dashboard) window.Dashboard.ponerRol(null);
-    guardar(null);
+    guardarRol(null);
     delete document.documentElement.dataset.rol;
     document.body.classList.add("bloqueado");
-    bloqueables().forEach((n) => n.setAttribute("inert", ""));
+    bloqueables().forEach((el) => el.setAttribute("inert", ""));
     $("#sesion").hidden = true;
     $("#acceso").hidden = false;
     $("#acceso-pin").value = "";
     $("#acceso-pin").focus();
   }
 
-  let fallos = 0, esperaHasta = 0;
+  let fallos = 0;
+  let esperaHasta = 0;
+
   $("#acceso-form").addEventListener("submit", (ev) => {
     ev.preventDefault();
     const error = $("#acceso-error");
     const restante = Math.ceil((esperaHasta - Date.now()) / 1000);
     if (restante > 0) {
-      error.textContent = `Demasiados intentos. Espera ${restante} s.`; error.hidden = false;
-      auditar("Anónimo", "ACCESO_FALLIDO", "Intento durante el bloqueo por fuerza bruta");
+      error.textContent = `Demasiados intentos. Espera ${restante} s.`;
+      error.hidden = false;
       return;
     }
     const pin = $("#acceso-pin").value.trim();
     const huella = sha256(`${ACCESO.sal}:${pin}`);
     const acierto = ACCESO.huellas.find((h) => h[0] === huella);
     if (acierto) {
-      fallos = 0; error.hidden = true;
-      guardar(acierto[1]);
-      auditar(acierto[1], "ACCESO", `Inicio de sesión en Modo ${acierto[1]}`);
+      fallos = 0;
+      error.hidden = true;
+      guardarRol(acierto[1]);
       desbloquear(acierto[1]);
       return;
     }
-    auditar("Anónimo", "ACCESO_FALLIDO", `PIN incorrecto (${pin.length} cifras)`);
     fallos++;
-    if (fallos >= 5) { fallos = 0; esperaHasta = Date.now() + 30000; }
+    if (fallos >= 5) {
+      fallos = 0;
+      esperaHasta = Date.now() + 30000;
+    }
     error.textContent = "PIN incorrecto.";
     error.hidden = false;
     $("#acceso-pin").value = "";
   });
+
   $("#cerrar-sesion").addEventListener("click", bloquear);
 
-  window.Acceso = { sha256 };                          // Para los tests
-  const rol = recordado();
-  if (rol && ROLES.has(rol)) desbloquear(rol); else bloquear();
+  window.Acceso = { sha256 };
+  const guardado = leerRol();
+  if (guardado && ROLES.has(guardado)) desbloquear(guardado);
+  else bloquear();
 })();

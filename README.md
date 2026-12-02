@@ -54,28 +54,25 @@ python3 main.py --help
 
 GitHub Pages solo sirve archivos estáticos: `python3 main.py --html` ejecuta el motor completo (`parser -> validator -> analytics`) y genera un **`index.html` autocontenido** (CSS, JavaScript y datos embebidos en un único archivo; solo Chart.js se carga desde CDN).
 
-### Diseño basado en acordeones (PC y móvil)
+### Diseño limpio y sencillo (PC y móvil)
 
-La interfaz está organizada para ofrecer máxima claridad sin saturar la pantalla:
+La interfaz web (**Panel de Incidencias IT**) muestra únicamente lo esencial, en español claro y sin recargar la pantalla:
 
-- **Cabecera fija compacta**: título, fecha y hora de actualización, selector de tema **`☀️ Claro / 🌙 Oscuro`** (Claro por defecto), botón **`📄 Informe Ejecutivo`**, carga de XML local, insignia de rol activo (**`👁️ Consultor`** o **`🛠️ Técnico`**) y botón **`Cerrar sesión`**.
-- **Fila de KPIs ejecutivos siempre visible**: `Total Procesadas`, `Válidas %`, `Anomalías %`, `Críticas`, `⏰ Fuera de SLA` y `⏱️ MTTR`, más una alerta compacta de tickets fuera de SLA.
-- **Barra de navegación rápida**: selector de salto rápido (`Ir a sección…`) ideal para móvil y botones **`Expandir todo`** / **`Contraer todo`**.
-- **5 secciones desplegables (acordeones)** que arrancan contraídas con contadores dinámicos en cada cabecera y redimensionado automático de `Chart.js` al abrirse:
-  1. **`📊 Gráficos de Validez y Severidad`** — Donut de Validez vs. Anomalías y distribución por severidad.
-  2. **`📈 Evolución Temporal y Top Equipos`** — Evolución mensual apilada y Top por Equipo, Zona, Categoría o Marca.
-  3. **`⚡ Incidencias Masivas y Duplicadas`** — Badge destacado en cabecera con tormentas y duplicados activos, gráfico por planta y desglose interactivo por Planta/Oficina con IDs clicables.
-  4. **`📋 Explorador de Incidencias y Filtros`** — Filtros rápidos y detallados, gestión táctil de estados de reparación (en Modo Técnico) y tabla/tarjetas paginadas con salto de página y modal de trazabilidad.
-  5. **`🛡️ Reglas de Clasificación y Auditoría`** — Criterios activos del motor, editor de reglas + palabras emergentes y, visible únicamente en **Modo Técnico**, **`📜 Auditoría de Cambios`** con descarga de `audit.log`, `gestion.json` y `rules.json`.
+- **Cabecera limpia**: título **`Panel de Incidencias IT`**, fecha de última actualización, selector de tema **`☀️ Claro / 🌙 Oscuro`** (Claro por defecto), botón **`🖨️ Exportar PDF / Imprimir`** (vista optimizada para impresión) y acceso/salida por PIN.
+- **4 tarjetas KPI siempre visibles**: `Total leídas`, `Incidencias válidas` (con %), `Descartadas (Anomalías)` (con %) y `Críticas`.
+- **3 secciones desplegables (acordeones)**:
+  1. **`📊 Gráficos resumen`** *(abierto por defecto)* — 3 gráficos claros con `Chart.js`: **Válidas vs. Descartadas** (donut), **Incidencias por gravedad** (`Crítica`, `Alta`, `Media`, `Leve`) y **Equipos con más incidencias** (barras horizontales).
+  2. **`✅ Listado de incidencias válidas`** — buscador simple, filtros por **Gravedad** y **Estado**, tabla en PC / tarjetas en móvil paginada de 10 en 10 (`Anterior` / `Siguiente`) y edición de estado (`Pendiente`, `En curso`, `Resuelta`) en **Modo Técnico**.
+  3. **`⚠️ Incidencias descartadas (Anomalías)`** — buscador, filtro por **Motivo del descarte**, botón **`⬇️ Descargar CSV`** (`cuarentena.csv`), tabla paginada de 10 en 10 y modal **`Ver detalle`** con el motivo del descarte y el contenido original del XML.
 
 ### Acceso por PIN y roles
 
-Al abrir `index.html`, la pantalla bloqueante de PIN impide ver el panel hasta autenticarse:
+Al abrir `index.html`, la pantalla de PIN protege el acceso con dos roles simples:
 
 | PIN (de fábrica) | Rol | Permisos |
 |---|---|---|
-| `1234` | **👁️ Consultor** | Lectura completa de KPIs, gráficos, masivas/duplicadas, explorador, reglas activas y descarga de **`📄 Informe Ejecutivo`**. |
-| `12345` | **🛠️ Técnico** | Todo lo anterior más gestión táctil de reparaciones (MTTR/SLA), editor de `rules.json` en vivo con recálculo en navegador, problemas emergentes y visor **`📜 Auditoría de Cambios`** (`audit.log` + `localStorage`). |
+| `1234` | **👁️ Consultor** | Solo lectura de los KPIs, gráficos, listados, detalle de anomalías, descarga CSV e impresión PDF. |
+| `12345` | **🛠️ Técnico** | Todo lo anterior más cambio de estado de las incidencias válidas (`Pendiente` / `En curso` / `Resuelta`). |
 
 **Dónde se configuran los PINs** (por prioridad):
 
@@ -147,7 +144,7 @@ app/                         Código fuente modular
   auth.py                    Gestión de PINs (config/pins.json / env) y freno de fuerza bruta
   audit.py                   Registro de auditoría en formato logs/audit.log
   html_builder.py            Generador de index.html autocontenido para GitHub Pages
-  estatico/                  Plantilla HTML en acordeones, CSS Claro/Oscuro y JS (motor, operaciones, técnico, acceso)
+  estatico/                  Plantilla HTML limpia (4 KPIs y 3 acordeones), CSS Claro/Oscuro + impresión y JS (dashboard, acceso)
   ui/                        Menú interactivo de terminal (Rich + questionary)
 config/                      Configuración editable sin tocar código
   rules.json                 Reglas editables de clasificación y léxico técnico

@@ -1,16 +1,19 @@
 # -*- coding: utf-8 -*-
-"""Tests del dashboard estático (index.html para GitHub Pages).
+"""Tests del dashboard estático simplificado (index.html para GitHub Pages).
 
-* Sin navegador: el HTML es autocontenido, los datos embebidos son correctos y
-  el contenido del XML no puede romper la etiqueta <script>.
-* Con Chromium (si está instalado): la página arranca sin errores y el motor
-  JavaScript (motor.js, usado con «Cargar otro XML local») da EXACTAMENTE los
-  mismos resultados que el motor de Python, incidencia por incidencia.
+* Sin navegador: el HTML es autocontenido, muestra el nuevo diseño limpio
+  (cabecera «Panel de Incidencias IT», 4 KPIs y 3 acordeones), no incluye
+  secciones eliminadas (MTTR/SLA, auditoría web, reglas web, masivas ni barra
+  de navegación rápida) y escapa correctamente cualquier contenido del XML.
+* Con Chromium (si está instalado): verifica pantalla de PIN (Consultor solo
+  lectura vs. Técnico editable), 4 KPIs, 3 acordeones, filtros, paginación de
+  10 en 10, cambio de estado en Modo Técnico, descarga CSV y modal de detalle.
 """
 
 from __future__ import annotations
 
 import hashlib
+import html as html_mod
 import json
 import os
 import re
@@ -45,9 +48,22 @@ def _carga(html: str) -> dict:
     return json.loads(m.group(1))
 
 
+def _ejecutar_en_chromium(html: str, arnes: str, tmp_path: Path, nombre: str) -> str:
+    pagina = tmp_path / nombre
+    pagina.write_text(html.replace("</body>", arnes + "</body>"), encoding="utf-8")
+    proceso = subprocess.run(
+        [NAVEGADOR, "--headless=new", "--no-sandbox", "--disable-gpu",
+         f"--user-data-dir={tmp_path / ('perfil_' + nombre)}", "--virtual-time-budget=20000",
+         "--dump-dom", pagina.as_uri()],
+        stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8",
+        errors="replace", timeout=180,
+    )
+    return proceso.stdout
+
+
 @pytest.fixture
 def casos(tmp_path, reglas):
-    """XML con los casos difíciles: reparaciones, Faker, routers, basura, vacíos..."""
+    """XML con incidencias válidas (varias gravedades) y descartadas (anomalías)."""
     ruta = escribir_xml(tmp_path / "respotes.xml", [
         inc("1"),
         inc("2", fecha="2026-05-09", marca="hp", desc="No   funciona\tel teclat"),
@@ -72,50 +88,64 @@ def casos(tmp_path, reglas):
         inc("21", desc="Los manatíes, conocidos como vacas marinas, son mamíferos acuáticos que "
                        "habitan en aguas costeras poco profundas y se desplazan con gran "
                        "lentitud mientras se alimentan de plantas acuáticas y algas."),
+        inc("22", desc="No funciona el monitor"),
+        inc("23", desc="Error al obrir el correu"),
+        inc("24", desc="El portàtil no arranca"),
     ])
     return analizar_archivo(ruta, hoy=HOY, reglas=reglas)
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# Sin navegador
+# Sin navegador: estructura simplificada, seguridad y datos embebidos
 # ══════════════════════════════════════════════════════════════════════════
 
-def test_html_autocontenido(casos, reglas):
+def test_html_autocontenido_y_simplificado(casos, reglas):
     html = generar_html(casos, reglas, AHORA, HOY, PINES)
     assert html.startswith("<!doctype html>")
     assert "{{" not in html                                   # Ninguna marca sin sustituir
+    assert "Panel de Incidencias IT" in html
     assert "Actualizado: 19/11/2026 10:30" in html
-    assert "21 registros procesados" in html
     assert 'name="viewport"' in html
-    # Estructura en 6 acordeones + navegación rápida + controles de expansión
-    for id_acc in ("acc-validez", "acc-evolucion", "acc-masivas", "acc-explorador", "acc-anomalias", "acc-reglas"):
-        assert f'id="{id_acc}"' in html
-    assert 'id="salto-seccion"' in html
-    assert 'id="menu-descargas"' in html and 'id="descargar-json"' in html
+    assert 'id="btn-imprimir"' in html
     assert 'id="descargar-cuarentena"' in html
-    assert 'id="btn-expandir-todo"' in html and 'id="btn-contraer-todo"' in html
-    # Sin recursos locales: solo Chart.js por CDN (GitHub Pages sin rutas rotas)
+
+    # Exactamente 3 acordeones claros (gráficos abierto por defecto)
+    assert '<details class="acordeon" id="acc-graficos" open>' in html
+    assert '<details class="acordeon" id="acc-validas">' in html
+    assert '<details class="acordeon" id="acc-anomalias">' in html
+    assert len(re.findall(r'<details class="acordeon"', html)) == 3
+
+    # Secciones complejas eliminadas
+    for prohibido in ("Reglas de Clasificación y Auditoría", "audit.log", "MTTR", "Fuera de SLA",
+                      "Incidencias Masivas y Duplicadas", "Ir a sección", "Expandir todo",
+                      "Contraer todo"):
+        assert prohibido not in html, f"No debería aparecer «{prohibido}» en el HTML simplificado"
+
+    # Sin recursos locales rotos: solo Chart.js por CDN y favicon data:
     externos = re.findall(r'(?:src|href)="([^"#]+)"', html)
     assert all(u.startswith(("https://", "data:")) for u in externos), externos
 
 
 def test_datos_embebidos_coinciden(casos, reglas):
-    carga = _carga(generar_html(casos, reglas, AHORA, HOY, PINES))
-    assert carga["meta"]["total"] == 21
+    carga = _carga(generar_html(casos, reglas, AHORA, HOY, PINES, seguimiento={"1": "En curso"}))
+    assert carga["meta"]["total"] == 24
     assert carga["meta"]["validas"] == casos.resumen.validas
+    assert carga["meta"]["anomalas"] == casos.resumen.anomalas
+    assert carga["meta"]["criticas"] == casos.resumen.por_severidad.get("Crítica", 0)
+    assert carga["seguimiento"] == {"1": "En curso"}
+
     S = carga["S"]
     validas = [S[r[0]] for r in carga["I"] if r[1]]
     assert validas == [i.id for i in casos.validas]
     dos = next(r for r in carga["I"] if S[r[0]] == "2")
-    assert S[dos[7]] == "2026-05-09"                          # Fecha ya reparada
-    assert len(dos[17]) == 3                                  # 3 reparaciones
+    assert S[dos[6]] == "2026-05-09"                          # Fecha normalizada
 
 
 def test_el_xml_no_puede_cerrar_el_script(tmp_path, reglas):
     ruta = escribir_xml(tmp_path / "x.xml", [inc("1", desc="No funciona </script><script>alert(1)</script>")])
     html = generar_html(analizar_archivo(ruta, hoy=HOY, reglas=reglas), reglas, AHORA, HOY, PINES)
     bloque = re.search(r'id="datos">(.*?)</script>', html, re.S).group(1)
-    assert "<" not in bloque                                  # Todo «<» va como <
+    assert "<" not in bloque
     assert "</script><script>alert(1)" in json.dumps(_carga(html), ensure_ascii=False)
 
 
@@ -137,124 +167,52 @@ def test_main_html_genera_index(tmp_path):
     assert _carga(salida.read_text(encoding="utf-8"))["meta"]["validas"] == 1
 
 
-# ══════════════════════════════════════════════════════════════════════════
-# Con navegador: arranque y paridad JS ↔ Python
-# ══════════════════════════════════════════════════════════════════════════
-
-ARNES = r"""
-<script>
-(() => {
-  const res = {};
-  try {
-    const xml = JSON.parse(document.getElementById("xml-prueba").textContent);
-    const D = JSON.parse(document.getElementById("datos").textContent);
-    const py = window.Dashboard.ST.publicados;
-    const js = Motor.analizarXML(xml, D.meta.hoy);
-    const igual = (a, b) => {
-      if (typeof a === "string" && a.includes("… [recortado:")) return String(b).startsWith(a.split("… [recortado:")[0]);
-      return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-    };
-    const difs = [];
-    const claves = ["id", "valida", "sev", "inferida", "cat", "marca", "equipo", "fecha", "desc", "criterio",
-                    "regla", "oTipo", "oMarca", "notaInfra", "zona", "codigo"];
-    py.forEach((p, i) => {
-      const j = js[i] || {};
-      for (const k of claves) if (!igual(p[k], j[k])) difs.push([p.id, k, p[k], j[k]]);
-      const an = (l) => (l || []).map((a) => [a.cat, a.regla, a.campo, a.motivo, a.extra, a.valor]);
-      an(p.anom).forEach((a, x) => a.forEach((v, y) => { if (!igual(v, (an(j.anom)[x] || [])[y])) difs.push([p.id, "anom" + x + "." + y, v, (an(j.anom)[x] || [])[y]]); }));
-      if (an(p.anom).length !== an(j.anom).length) difs.push([p.id, "n_anom", p.anom.length, (j.anom || []).length]);
-      const rp = (l) => (l || []).map((r) => [r.campo, r.antes, r.despues, r.motivo]);
-      if (rp(p.rep).length !== rp(j.rep).length) difs.push([p.id, "n_rep", p.rep.length, (j.rep || []).length]);
-      rp(p.rep).forEach((r, x) => r.forEach((v, y) => { const w = (rp(j.rep)[x] || [])[y]; if (!igual(v, w)) difs.push([p.id, "rep" + x + "." + y, v, w]); }));
-      p.campos.forEach(([n, v], x) => { const c = (j.campos || [])[x] || []; if (n !== c[0] || !igual(v, c[1])) difs.push([p.id, "campo " + n, v, c[1]]); });
-    });
-    Object.assign(res, { py: py.length, js: js.length, total: difs.length, difs: difs.slice(0, 15) });
-  } catch (e) { res.error = String(e && e.stack || e); }
-  const pre = document.createElement("pre");
-  pre.id = "resultado";
-  pre.textContent = JSON.stringify(res);
-  document.body.append(pre);
-})();
-</script>
-"""
-
-
-def _ejecutar(html: str, tmp_path: Path, xml: str) -> str:
-    extra = ('<script type="application/json" id="xml-prueba">'
-             + json.dumps(xml).replace("<", "\\u003c") + "</script>" + ARNES)
-    pagina = tmp_path / "prueba.html"
-    pagina.write_text(html.replace("</body>", extra + "</body>"), encoding="utf-8")
-    proceso = subprocess.run(
-        [NAVEGADOR, "--headless=new", "--no-sandbox", "--disable-gpu",
-         f"--user-data-dir={tmp_path / 'perfil'}", "--virtual-time-budget=30000",
-         "--dump-dom", pagina.as_uri()],
-        stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8",
-        errors="replace", timeout=180)
-    return proceso.stdout
-
-
-def _paridad(html: str, tmp_path: Path, xml: str) -> dict:
-    dom = _ejecutar(html, tmp_path, xml)
-    assert 'data-listo="1"' in dom, "el dashboard no ha arrancado (error de JavaScript)"
-    m = re.search(r'<pre id="resultado">(.*?)</pre>', dom, re.S)
-    assert m, "el arnés no ha escrito resultados"
-    import html as html_mod
-    return json.loads(html_mod.unescape(m.group(1)))
-
-
-@pytest.mark.skipif(NAVEGADOR is None, reason="no hay Chromium/Chrome instalado")
-def test_paridad_motor_js_casos_dificiles(casos, reglas, tmp_path):
-    xml = casos.ruta.read_text(encoding="utf-8")
-    res = _paridad(generar_html(casos, reglas, AHORA, HOY, PINES), tmp_path, xml)
-    assert "error" not in res, res.get("error")
-    assert res["py"] == res["js"] == 21
-    assert res["total"] == 0, res["difs"]
-
-
-@pytest.mark.skipif(NAVEGADOR is None, reason="no hay Chromium/Chrome instalado")
-@pytest.mark.skipif(not (RAIZ / "data" / "incidencies.xml").exists(), reason="sin el XML real")
-def test_paridad_motor_js_xml_real(reglas, tmp_path):
-    ruta = RAIZ / "data" / "incidencies.xml"
-    datos = analizar_archivo(ruta, hoy=HOY, reglas=reglas)
-    res = _paridad(generar_html(datos, reglas, AHORA, HOY, PINES), tmp_path, ruta.read_text(encoding="utf-8"))
-    assert "error" not in res, res.get("error")
-    assert res["py"] == res["js"] == datos.resumen.total
-    assert res["total"] == 0, res["difs"]
-
-
-# ══════════════════════════════════════════════════════════════════════════
-# Pantalla de PIN del index.html
-# ══════════════════════════════════════════════════════════════════════════
-
 def test_index_sin_pins_en_claro(casos, reglas):
     html = generar_html(casos, reglas, AHORA, HOY, {"consulta": "4826", "tecnico": "97531"})
     acceso = _carga(html)["acceso"]
-    sin_huellas = re.sub(r"[0-9a-f]{32,}", "", html)            # (una huella podría contenerlo)
-    assert "4826" not in sin_huellas and "97531" not in sin_huellas   # Nunca el PIN en claro
+    sin_huellas = re.sub(r"[0-9a-f]{32,}", "", html)
+    assert "4826" not in sin_huellas and "97531" not in sin_huellas
     huellas = {rol: h for h, rol in acceso["huellas"]}
     assert huellas["Consultor"] == hashlib.sha256(f"{acceso['sal']}:4826".encode()).hexdigest()
     assert huellas["Técnico"] == hashlib.sha256(f"{acceso['sal']}:97531".encode()).hexdigest()
-    assert '<body class="bloqueado">' in html and "<main inert>" in html
+    assert '<body class="bloqueado">' in html and '<main class="contenedor" inert>' in html
 
+
+# ══════════════════════════════════════════════════════════════════════════
+# Con navegador: PIN, 4 KPIs, 3 acordeones, filtros, estado y modal
+# ══════════════════════════════════════════════════════════════════════════
 
 ARNES_PIN = r"""
 <script>
 (() => {
   const r = {};
-  const enviar = (pin) => { document.getElementById("acceso-pin").value = pin;
-                            document.getElementById("acceso-form").requestSubmit(); };
+  const enviar = (pin) => {
+    document.getElementById("acceso-pin").value = pin;
+    document.getElementById("acceso-form").requestSubmit();
+  };
   r.sha = window.Acceso.sha256("sal:PIN ñ€ " + "x".repeat(80));
   r.alAbrir = document.body.classList.contains("bloqueado");
   enviar("0000");
   r.trasFallo = document.body.classList.contains("bloqueado");
   r.error = document.getElementById("acceso-error").textContent;
   enviar("1234");
-  r.trasAcierto = document.body.classList.contains("bloqueado");
-  r.rol = document.documentElement.dataset.rol;
+  r.trasConsultor = {
+    bloqueado: document.body.classList.contains("bloqueado"),
+    rol: document.documentElement.dataset.rol,
+    selectoresEstado: document.querySelectorAll("#val-lista select[data-estado-id]").length,
+  };
   document.getElementById("cerrar-sesion").click();
-  r.trasCerrar = document.body.classList.contains("bloqueado");
-  const pre = document.createElement("pre"); pre.id = "resultado-pin";
-  pre.textContent = JSON.stringify(r); document.body.append(pre);
+  r.trasSalir = document.body.classList.contains("bloqueado");
+  enviar("12345");
+  r.trasTecnico = {
+    bloqueado: document.body.classList.contains("bloqueado"),
+    rol: document.documentElement.dataset.rol,
+    selectoresEstado: document.querySelectorAll("#val-lista select[data-estado-id]").length,
+  };
+  const pre = document.createElement("pre");
+  pre.id = "resultado-pin";
+  pre.textContent = JSON.stringify(r);
+  document.body.append(pre);
 })();
 </script>
 """
@@ -263,258 +221,106 @@ ARNES_PIN = r"""
 @pytest.mark.skipif(NAVEGADOR is None, reason="no hay Chromium/Chrome instalado")
 def test_pantalla_pin_en_el_navegador(casos, reglas, tmp_path):
     html = generar_html(casos, reglas, AHORA, HOY, PINES)
-    pagina = tmp_path / "pin.html"
-    pagina.write_text(html.replace("</body>", ARNES_PIN + "</body>"), encoding="utf-8")
-    dom = subprocess.run(
-        [NAVEGADOR, "--headless=new", "--no-sandbox", "--disable-gpu",
-         f"--user-data-dir={tmp_path / 'perfil'}", "--virtual-time-budget=20000",
-         "--dump-dom", pagina.as_uri()], stdin=subprocess.DEVNULL,
-        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180).stdout
+    dom = _ejecutar_en_chromium(html, ARNES_PIN, tmp_path, "pin.html")
     m = re.search(r'<pre id="resultado-pin">(.*?)</pre>', dom, re.S)
     assert m, "el arnés del PIN no ha escrito resultados"
-    import html as html_mod
     r = json.loads(html_mod.unescape(m.group(1)))
     assert r["sha"] == hashlib.sha256(("sal:PIN ñ€ " + "x" * 80).encode()).hexdigest()
     assert r["alAbrir"] and r["trasFallo"] and r["error"] == "PIN incorrecto."
-    assert not r["trasAcierto"] and r["rol"] == "Consultor"
-    assert r["trasCerrar"]
+    assert r["trasConsultor"] == {"bloqueado": False, "rol": "Consultor", "selectoresEstado": 0}
+    assert r["trasSalir"] is True
+    assert r["trasTecnico"]["bloqueado"] is False and r["trasTecnico"]["rol"] == "Técnico"
+    assert r["trasTecnico"]["selectoresEstado"] > 0
 
 
-# ══════════════════════════════════════════════════════════════════════════
-# Masivas, duplicados, SLA e informe en el dashboard estático
-# ══════════════════════════════════════════════════════════════════════════
-
-def test_index_lleva_informe_y_configuracion(casos, reglas):
-    carga = _carga(generar_html(casos, reglas, AHORA, HOY, PINES))
-    assert "@media print" in carga["informeCss"]                  # El informe se genera en el navegador
-    assert carga["config"]["reglasFabrica"]["anyos"]["minimo"] == 2000
-    assert carga["emergentes"] == [] or len(carga["emergentes"][0]) == 4
-    assert carga["config"]["sla"] == {"Crítica": 4, "Alta": 24}
-    assert carga["config"]["masivas"]["umbral"] == 0.75
-
-
-PARES_SIMILITUD = [["No arrenca l'ordinador", "L'ordinador no arrenca"], ["abc", "abd"],
-                   ["La impressora no imprimeix res", "La impressora no imprimeix res!!"],
-                   ["Àéî ÕÜ ñ 😀 x", "aei ou n 😀 y"], ["", "algo"], ["aaaa bbbb aaaa", "bbbb aaaa bbbb"]]
-
-ARNES_OPERACIONES = r"""
-<script>
-(() => {
-  const r = {};
-  try {
-    const regs = window.Dashboard.ST.publicados;
-    const N = ["Crítica", "Alta", "Media", "Leve"];
-    r.torm = Operaciones.tormentas(regs, 3, 0, N).map((t) => [t.zona, t.categoria, t.desde, t.hasta, t.sintoma, t.ids, t.severidad]);
-    r.torm1 = Operaciones.tormentas(regs, 3, 1, N).map((t) => t.ids);
-    r.dups = Operaciones.duplicados(regs, 0.75, 3).map((g) => [g.equipo, g.zona, g.ids, g.similitud]);
-    r.sim = JSON.parse(document.getElementById("pares").textContent).map(([a, b]) => Operaciones.similitud(a, b));
-    r.sla = Operaciones.fueraDeSla(regs, {"Crítica": 4, "Alta": 24}, N, new Date(2026, 10, 19, 10, 30)).map((a) => [a.r.id, Math.round(a.horas * 1000) / 1000]);
-  } catch (e) { r.error = String(e && e.stack || e); }
-  const pre = document.createElement("pre"); pre.id = "resultado-op";
-  pre.textContent = JSON.stringify(r); document.body.append(pre);
-})();
-</script>
-"""
-
-
-@pytest.mark.skipif(NAVEGADOR is None, reason="no hay Chromium/Chrome instalado")
-@pytest.mark.skipif(not (RAIZ / "data" / "incidencies.xml").exists(), reason="sin el XML real")
-def test_paridad_masivas_duplicados_sla(reglas, tmp_path):
-    from app.analytics import detectar_duplicados, detectar_tormentas, fuera_de_sla, similitud
-    datos = analizar_archivo(RAIZ / "data" / "incidencies.xml", hoy=HOY, reglas=reglas)
-    html = generar_html(datos, reglas, AHORA, HOY, PINES)
-    extra = ('<script type="application/json" id="pares">'
-             + json.dumps(PARES_SIMILITUD).replace("<", "\\u003c") + "</script>" + ARNES_OPERACIONES)
-    pagina = tmp_path / "op.html"
-    pagina.write_text(html.replace("</body>", extra + "</body>"), encoding="utf-8")
-    dom = subprocess.run(
-        [NAVEGADOR, "--headless=new", "--no-sandbox", "--disable-gpu",
-         f"--user-data-dir={tmp_path / 'perfil'}", "--virtual-time-budget=60000",
-         "--dump-dom", pagina.as_uri()], stdin=subprocess.DEVNULL,
-        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300).stdout
-    m = re.search(r'<pre id="resultado-op">(.*?)</pre>', dom, re.S)
-    assert m, "el arnés de operaciones no ha escrito resultados"
-    import html as html_mod
-    r = json.loads(html_mod.unescape(m.group(1)))
-    assert "error" not in r, r.get("error")
-
-    torm = [[t.zona, t.categoria, t.desde.isoformat(), t.hasta.isoformat(), t.sintoma, t.ids,
-             t.severidad] for t in detectar_tormentas(datos.todas)]
-    assert torm and r["torm"] == torm
-    assert r["torm1"] == [t.ids for t in detectar_tormentas(datos.todas, ventana_dias=1)]
-    dups = detectar_duplicados(datos.todas)
-    assert dups and [d[:3] for d in r["dups"]] == [[g.equipo, g.zona, g.ids] for g in dups]
-    assert [round(d[3], 3) for d in r["dups"]] == [g.similitud for g in dups]
-    assert r["sim"] == pytest.approx([similitud(a, b) for a, b in PARES_SIMILITUD], abs=1e-12)
-    sla = fuera_de_sla(datos.todas, {}, AHORA)
-    assert sla and [x[0] for x in r["sla"]] == [a.id for a in sla]
-    assert [x[1] for x in r["sla"]] == pytest.approx([a.horas_abierta for a in sla], abs=1e-3)
-
-
-
-# ══════════════════════════════════════════════════════════════════════════
-# Modo Técnico del dashboard estático
-# ══════════════════════════════════════════════════════════════════════════
-
-ARNES_TECNICO = r"""
-<script>
-(async () => {
-  const r = {};
-  const enviar = (pin) => { document.getElementById("acceso-pin").value = pin;
-                            document.getElementById("acceso-form").requestSubmit(); };
-  try {
-    enviar("1234");
-    r.consultor = { auditoria: !document.getElementById("pestana-auditoria").hidden,
-                    editor: !!document.getElementById("form-reglas") };
-    document.getElementById("cerrar-sesion").click();
-    enviar("12345");
-    r.tecnico = { auditoria: !document.getElementById("pestana-auditoria").hidden,
-                  editor: !!document.getElementById("form-reglas") };
-    const D = JSON.parse(document.getElementById("datos").textContent);
-    const mod = JSON.parse(document.getElementById("reglas-mod").textContent);
-    r.validadas = Tecnico.validarReglas(mod, D.config.reglasFabrica);
-    try { Tecnico.validarReglas({ anyos: { minimo: 2020, maximo: 2010 } }, D.config.reglasFabrica); r.errorAnyos = null; }
-    catch (e) { r.errorAnyos = e.message; }
-    await window.Dashboard.aplicarReglas(mod);
-    r.analisis = window.Dashboard.ST.todos.map((x) => [x.id, x.valida, x.sev, x.criterio, x.regla, x.cat, x.marca]);
-    r.locales = window.Dashboard.ST.reglasLocales;
-    const t0 = new Date(2026, 10, 19, 9, 0, 0);
-    Tecnico.actualizarSeguimiento("1", "En curso", "", D.config.estadosGestion, t0);
-    const fin = Tecnico.actualizarSeguimiento("1", "Resuelta", "Cable cambiado", D.config.estadosGestion, new Date(t0.getTime() + 95 * 60000));
-    r.seg = fin.registro;
-    r.mttr = Tecnico.mttr(window.Dashboard.ST.todos, Tecnico.seguimiento(), D.config.niveles);
-    r.audit = Tecnico.textoAuditLog().trim().split("\n");
-    window.Dashboard.ST.seg = Tecnico.seguimiento();   // (la interfaz lo refresca al guardar)
-    r.informe = window.Dashboard.informeHtml();
-  } catch (e) { r.error = String(e && e.stack || e); }
-  const pre = document.createElement("pre"); pre.id = "resultado-tec";
-  pre.textContent = JSON.stringify(r); document.body.append(pre);
-})();
-</script>
-"""
-
-
-@pytest.mark.skipif(NAVEGADOR is None, reason="no hay Chromium/Chrome instalado")
-def test_modo_tecnico_en_el_navegador(casos, reglas, tmp_path):
-    import copy as copia
-    from app.config import REGLAS_POR_DEFECTO
-    from app.rules import Reglas, validar_datos
-    mod = copia.deepcopy(REGLAS_POR_DEFECTO)
-    mod["anyos"]["minimo"] = 2010
-    mod["severidad"]["critica_caida"].append("Pantalla   NEGRA")          # Se normaliza
-    mod["severidad"]["alta_arranque"] = [p for p in mod["severidad"]["alta_arranque"] if "arrenca" not in p]
-    mod["severidad"]["leve_perifericos"].append("teclat")
-    mod["severidad"]["critica_caida_general"].append("no funciona")      # «No funciona» -> Crítica
-    mod["marcas"]["Nova Marca"] = ["novabrand", "Dell"]
-    html = generar_html(casos, reglas, AHORA, HOY, PINES)
-    extra = ('<script type="application/json" id="reglas-mod">'
-             + json.dumps(mod).replace("<", "\\u003c") + "</script>" + ARNES_TECNICO)
-    pagina = tmp_path / "tecnico.html"
-    pagina.write_text(html.replace("</body>", extra + "</body>"), encoding="utf-8")
-    dom = subprocess.run(
-        [NAVEGADOR, "--headless=new", "--no-sandbox", "--disable-gpu",
-         f"--user-data-dir={tmp_path / 'perfil'}", "--virtual-time-budget=30000",
-         "--dump-dom", pagina.as_uri()], stdin=subprocess.DEVNULL,
-        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180).stdout
-    m = re.search(r'<pre id="resultado-tec">(.*?)</pre>', dom, re.S)
-    assert m, "el arnés del modo Técnico no ha escrito resultados"
-    import html as html_mod
-    r = json.loads(html_mod.unescape(m.group(1)))
-    assert "error" not in r, r.get("error")
-
-    assert r["consultor"] == {"auditoria": False, "editor": False}
-    assert r["tecnico"] == {"auditoria": True, "editor": True}
-    assert r["validadas"] == validar_datos(mod)                          # Misma validación
-    assert "menor" in r["errorAnyos"]
-    # Re-análisis en el navegador con las reglas nuevas = análisis de Python con esas reglas
-    py = analizar_archivo(casos.ruta, hoy=HOY, reglas=Reglas.desde_datos(mod))
-    esperado = [[i.id, i.valida, i.severidad, i.criterio_severidad, i.regla_severidad, i.tipo, i.marca]
-                for i in py.todas]
-    assert r["analisis"] == esperado
-    assert r["analisis"] != [[i.id, i.valida, i.severidad, i.criterio_severidad, i.regla_severidad,
-                              i.tipo, i.marca] for i in casos.todas]       # Las reglas sí cambian algo
-    assert r["locales"] is True
-    # Seguimiento con marcas de tiempo y MTTR
-    assert r["seg"]["fecha_inicio"] == "2026-11-19T09:00:00"
-    assert r["seg"]["fecha_resolucion"] == "2026-11-19T10:35:00" and r["seg"]["duracion_minutos"] == 95
-    assert r["mttr"]["resueltas"] == 1 and r["mttr"]["minutos"] == 95
-    # Auditoría con el formato de audit.log
-    linea = re.compile(r"^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] \[[^\]]+\] \[[A-Z_]+\] .+$")
-    assert all(linea.match(x) for x in r["audit"]), r["audit"]
-    acciones = [re.match(r"^\[.*?\] \[(.*?)\] \[(.*?)\]", x).groups() for x in r["audit"]]
-    assert acciones[:4] == [("Consultor", "ACCESO"), ("Consultor", "CIERRE_SESION"),
-                            ("Técnico", "ACCESO"), ("Técnico", "REGLAS")]
-    assert any("año mínimo: 2000 → 2010" in x for x in r["audit"])
-    assert any("marca añadida: Nova Marca" in x for x in r["audit"])
-    # Informe ejecutivo generado en el navegador
-    inf = r["informe"]
-    for texto in ("<!doctype html>", "Informe ejecutivo de incidencias", "Resumen ejecutivo", "MTTR",
-                  "1 h 35 min", "Plantas y oficinas más afectadas", "Desglose por severidad",
-                  "Tormentas de incidencias", "Tickets duplicados", "@media print", "</html>"):
-        assert texto in inf, texto
-    assert "<script" not in inf
-
-
-ARNES_ACORDEONES = r"""
+ARNES_PANEL = r"""
 <script>
 (() => {
   const r = {};
   try {
     document.getElementById("acceso-pin").value = "12345";
     document.getElementById("acceso-form").requestSubmit();
+
+    r.listo = document.documentElement.dataset.listo;
+    r.kpis = [...document.querySelectorAll("#kpis .kpi-etiqueta")].map((e) => e.textContent);
     const accs = [...document.querySelectorAll("details.acordeon")];
-    r.total = accs.length;
-    r.inicialAbiertos = accs.filter((a) => a.open).length;
-    document.getElementById("btn-expandir-todo").click();
-    r.trasExpandir = accs.filter((a) => a.open).length;
-    document.getElementById("btn-contraer-todo").click();
-    r.trasContraer = accs.filter((a) => a.open).length;
-    const salto = document.getElementById("salto-seccion");
-    salto.value = "acc-anomalias";
-    salto.dispatchEvent(new Event("change", { bubbles: true }));
-    r.saltoAbrioAnomalias = document.getElementById("acc-anomalias").open;
-    r.kpis = document.querySelectorAll("#kpis .kpi").length;
-    r.badgeMasivas = document.getElementById("badge-masivas").textContent;
-    r.badgeAnomalias = document.getElementById("badge-anomalias").textContent;
-    r.anomContador = document.getElementById("anom-contador").textContent;
-    r.anomFilas = document.querySelectorAll("#anom-lista tbody tr, #anom-lista .registro").length;
-    r.anomCsvCabecera = window.Dashboard.cuarentenaCsvTexto(window.Dashboard.ST.anomFiltradas).split("\r\n")[0];
-    r.jsonValidas = JSON.parse(window.Dashboard.incidenciesJsonTexto(window.Dashboard.ST.todos)).length;
-    document.querySelector("#anom-lista button[data-ver]").click();
+    r.acordeones = accs.map((a) => [a.id, a.open]);
+
+    // Abrir válidas y comprobar paginación de 10 en 10
+    document.getElementById("acc-validas").open = true;
+    r.valFilasPag1 = document.querySelectorAll("#val-lista tbody tr").length;
+    r.valContador = document.getElementById("val-contador").textContent;
+
+    // Cambiar estado en Modo Técnico y filtrar por estado
+    const sel = document.querySelector("#val-lista select[data-estado-id]");
+    const idEditado = sel.dataset.estadoId;
+    sel.value = "Resuelta";
+    sel.dispatchEvent(new Event("change", { bubbles: true }));
+    r.estadoGuardado = window.Dashboard.estadoDe(idEditado);
+
+    const fEst = document.getElementById("val-estado");
+    fEst.value = "Resuelta";
+    fEst.dispatchEvent(new Event("change", { bubbles: true }));
+    r.filtradasResueltas = document.querySelectorAll("#val-lista tbody tr").length;
+    document.getElementById("val-limpiar").click();
+
+    // Filtrar por gravedad Crítica
+    const fSev = document.getElementById("val-gravedad");
+    fSev.value = "Crítica";
+    fSev.dispatchEvent(new Event("change", { bubbles: true }));
+    r.filtradasCriticas = document.querySelectorAll("#val-lista tbody tr").length;
+
+    // Anomalías: comprobar filas, CSV y modal de detalle
+    document.getElementById("acc-anomalias").open = true;
+    r.anomFilas = document.querySelectorAll("#anom-lista tbody tr").length;
+    r.csvCabecera = window.Dashboard.cuarentenaCsvTexto(window.Dashboard.ANOMALAS).split("\r\n")[0];
+    document.querySelector("#anom-lista button[data-ver-anom]").click();
     r.modalAbierto = document.getElementById("modal").open;
-  } catch (e) { r.error = String(e && e.stack || e); }
-  const pre = document.createElement("pre"); pre.id = "resultado-acc";
-  pre.textContent = JSON.stringify(r); document.body.append(pre);
+    r.modalTexto = document.getElementById("modal-cuerpo").textContent;
+
+    // Cambio de tema Claro -> Oscuro
+    document.querySelector('#selector-tema button[data-tema="oscuro"]').click();
+    r.temaOscuro = document.documentElement.dataset.tema;
+  } catch (e) {
+    r.error = String(e && e.stack || e);
+  }
+  const pre = document.createElement("pre");
+  pre.id = "resultado-panel";
+  pre.textContent = JSON.stringify(r);
+  document.body.append(pre);
 })();
 </script>
 """
 
 
 @pytest.mark.skipif(NAVEGADOR is None, reason="no hay Chromium/Chrome instalado")
-def test_acordeones_y_navegacion_en_el_navegador(casos, reglas, tmp_path):
+def test_panel_simplificado_en_el_navegador(casos, reglas, tmp_path):
     html = generar_html(casos, reglas, AHORA, HOY, PINES)
-    pagina = tmp_path / "acordeones.html"
-    pagina.write_text(html.replace("</body>", ARNES_ACORDEONES + "</body>"), encoding="utf-8")
-    dom = subprocess.run(
-        [NAVEGADOR, "--headless=new", "--no-sandbox", "--disable-gpu",
-         f"--user-data-dir={tmp_path / 'perfil'}", "--virtual-time-budget=20000",
-         "--dump-dom", pagina.as_uri()], stdin=subprocess.DEVNULL,
-        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180).stdout
-    m = re.search(r'<pre id="resultado-acc">(.*?)</pre>', dom, re.S)
-    assert m, "el arnés de acordeones no ha escrito resultados"
-    import html as html_mod
+    dom = _ejecutar_en_chromium(html, ARNES_PANEL, tmp_path, "panel.html")
+    m = re.search(r'<pre id="resultado-panel">(.*?)</pre>', dom, re.S)
+    assert m, "el arnés del panel no ha escrito resultados"
     r = json.loads(html_mod.unescape(m.group(1)))
     assert "error" not in r, r.get("error")
-    assert r["total"] == 6
-    assert r["inicialAbiertos"] == 0
-    assert r["trasExpandir"] == 6
-    assert r["trasContraer"] == 0
-    assert r["saltoAbrioAnomalias"] is True
-    assert r["kpis"] == 6
-    assert r["badgeMasivas"]
-    assert "anomalías" in r["badgeAnomalias"]
-    assert "Mostrando 1–10 de" in r["anomContador"]
+    assert r["listo"] == "1"
+    assert r["kpis"] == ["Total leídas", "Incidencias válidas", "Descartadas (Anomalías)", "Críticas"]
+    assert r["acordeones"] == [["acc-graficos", True], ["acc-validas", False], ["acc-anomalias", False]]
+    assert r["valFilasPag1"] == 10
+    assert "Mostrando 1–10 de" in r["valContador"]
+    assert r["estadoGuardado"] == "Resuelta"
+    assert r["filtradasResueltas"] == 1
+    assert r["filtradasCriticas"] == casos.resumen.por_severidad.get("Crítica", 0)
     assert r["anomFilas"] == 10
-    assert r["anomCsvCabecera"] == "\ufeffid,tipo_anomalia,campo_afectado,regla,motivo,valor_detectado,auto_reparada"
-    assert r["jsonValidas"] == casos.resumen.validas
+    assert r["csvCabecera"] == "\ufeffid,tipo_anomalia,campo_afectado,regla,motivo,valor_detectado,auto_reparada"
     assert r["modalAbierto"] is True
+    assert "¿Por qué se descartó?" in r["modalTexto"]
+    assert "Contenido original del XML" in r["modalTexto"]
+    assert r["temaOscuro"] == "oscuro"
+
+
+@pytest.mark.skipif(NAVEGADOR is None, reason="no hay Chromium/Chrome instalado")
+@pytest.mark.skipif(not (RAIZ / "data" / "incidencies.xml").exists(), reason="sin el XML real")
+def test_panel_arranca_con_xml_real(reglas, tmp_path):
+    datos = analizar_archivo(RAIZ / "data" / "incidencies.xml", hoy=HOY, reglas=reglas)
+    html = generar_html(datos, reglas, AHORA, HOY, PINES)
+    dom = _ejecutar_en_chromium(html, "", tmp_path, "real.html")
+    assert 'data-listo="1"' in dom
