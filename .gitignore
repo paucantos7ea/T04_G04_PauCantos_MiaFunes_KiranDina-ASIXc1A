@@ -6,18 +6,23 @@ __pycache__/
 .venv/
 venv/
 .pytest_cache/
+.benchmarks/
 .DS_Store
 # Secretos locales (nunca al repositorio)
 .streamlit/secrets.toml
 legacy_servidor/.streamlit/secrets.toml
 # Datos de trabajo locales
+terminal_python/data/gestion.json
 data/gestion.json
 gestion.json
-# Dashboard generado: lo crea `python3 main.py --html` / GitHub Actions
-index.html
+# Evitar duplicados antiguos en la raíz (la web vive en "github pages/index.html")
+/index.html
 _site/
+github pages/.nojekyll
 # PINs de acceso y registro de auditoría: nunca al repositorio (es público)
+terminal_python/config/pins.json
 config/pins.json
 pins.json
+terminal_python/logs/*.log
 logs/*.log
 audit.log

@@ -14,9 +14,12 @@ from pathlib import Path
 
 import pytest
 
-RAIZ = Path(__file__).resolve().parent.parent
-if str(RAIZ) not in sys.path:
-    sys.path.insert(0, str(RAIZ))
+TESTS_DIR = Path(__file__).resolve().parent
+RAIZ = TESTS_DIR.parent
+PROJECT_ROOT = RAIZ.parent
+for _ruta in (TESTS_DIR, RAIZ):
+    if str(_ruta) not in sys.path:
+        sys.path.insert(0, str(_ruta))
 
 from app.analytics import Analizador, analizar_archivo  # noqa: E402
 from app.rules import Reglas  # noqa: E402

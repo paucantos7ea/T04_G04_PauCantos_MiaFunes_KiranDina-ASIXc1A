@@ -2,17 +2,16 @@
 # -*- coding: utf-8 -*-
 """Escáner y analizador interactivo de incidencias en XML — punto de entrada CLI.
 
-Uso (desde cualquier carpeta y en cualquier sistema operativo):
+Uso (desde la raíz del proyecto o desde dentro de terminal_python/):
 
-    python3 main.py                          # menú interactivo de terminal
-    python3 main.py --file ruta/al/archivo.xml
-    python3 main.py --html                   # genera index.html estático para GitHub Pages
-    python3 main.py --html --salida web.html # genera el dashboard en una ruta concreta
-    python3 main.py --demo                   # inyecta 1 crítica + 1 anomalía de prueba
+    python3 terminal_python/main.py          # menú interactivo de terminal
+    python3 terminal_python/main.py --html   # genera "github pages/index.html"
+    python3 terminal_python/main.py --demo   # inyecta 1 crítica + 1 anomalía de prueba
+    python3 main.py                          # equivalente desde terminal_python/
 
 Búsqueda automática del XML si no se pasa --file:
     1. Directorio actual desde el que se lanza el comando (Path.cwd()) y su subcarpeta data/.
-    2. Carpeta data/ del proyecto (y, como respaldo, la raíz del proyecto).
+    2. Carpeta terminal_python/data/ del proyecto (y, como respaldo, terminal_python/ y raíz).
     3. Si no está en ninguna, se pide la ruta de forma interactiva y no se
        continúa hasta que el archivo exista.
 """
@@ -25,12 +24,14 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-RAIZ_PROYECTO = Path(__file__).resolve().parent
+PYTHON_DIR = Path(__file__).resolve().parent
+PROJECT_ROOT = PYTHON_DIR.parent
+RAIZ_PROYECTO = PYTHON_DIR
 
 # Permite lanzar el programa desde cualquier carpeta: el paquete app/ siempre
-# se importa desde la raíz del proyecto, no desde el directorio actual.
-if str(RAIZ_PROYECTO) not in sys.path:
-    sys.path.insert(0, str(RAIZ_PROYECTO))
+# se importa desde terminal_python/, no desde el directorio actual.
+if str(PYTHON_DIR) not in sys.path:
+    sys.path.insert(0, str(PYTHON_DIR))
 
 DEPENDENCIAS = ("rich", "questionary")
 
@@ -49,7 +50,7 @@ def dependencias_ok(modulos: tuple[str, ...] = DEPENDENCIAS) -> bool:
     """Comprueba las librerías antes de importarlas (mensaje claro, sin traceback)."""
     faltan = [m for m in modulos if importlib.util.find_spec(m) is None]
     if faltan:
-        requisitos = RAIZ_PROYECTO / "requirements.txt"
+        requisitos = PROJECT_ROOT / "requirements.txt"
         print(f"Faltan dependencias: {', '.join(faltan)}\n"
               f"Instálalas con:\n    python -m pip install -r \"{requisitos}\"",
               file=sys.stderr)
@@ -66,10 +67,10 @@ def crear_parser() -> argparse.ArgumentParser:
     parser.add_argument("-f", "--file", metavar="RUTA",
                         help="ruta al archivo XML (relativa al directorio actual o absoluta)")
     parser.add_argument("--html", action="store_true",
-                        help="genera index.html, el dashboard estático oficial para GitHub Pages")
+                        help='genera "github pages/index.html", el dashboard estático oficial')
     parser.add_argument("--salida", metavar="RUTA",
-                        help="con --html: dónde escribir el HTML (por defecto, index.html en "
-                             "la carpeta del proyecto)")
+                        help='con --html: dónde escribir el HTML (por defecto, '
+                             '"github pages/index.html")')
     parser.add_argument("--demo", action="store_true",
                         help="inyecta en el XML 1 incidencia crítica válida y 1 anomalía de prueba")
     return parser
@@ -160,7 +161,7 @@ def inyectar_demo(args: argparse.Namespace) -> int:
         print(f"ERROR: no se ha podido escribir {ruta}: {error}", file=sys.stderr)
         return 1
     try:
-        ruta_git = ruta.resolve().relative_to(RAIZ_PROYECTO).as_posix()
+        ruta_git = ruta.resolve().relative_to(PROJECT_ROOT).as_posix()
     except ValueError:
         ruta_git = ruta.name
     print(f"✔ Inyectadas 2 incidencias de prueba en {ruta}\n"
@@ -169,7 +170,7 @@ def inyectar_demo(args: argparse.Namespace) -> int:
           f"  #{resultado.id_anomala}  ANOMALÍA · fecha imposible (1668) + texto aleatorio "
           f"tipo Faker\n"
           f"  Total en el archivo: {resultado.total} incidencias.\n"
-          f"  Ejecuta `python3 main.py --html` para regenerar el dashboard con los nuevos datos.\n"
+          f"  Ejecuta `python3 terminal_python/main.py --html` para regenerar el dashboard.\n"
           f"  Para deshacerlo (si el XML está en Git): git checkout -- \"{ruta_git}\"")
     return 0
 
@@ -190,10 +191,12 @@ def localizar_xml(argumento: str | None) -> tuple[Path | None, str | None]:
         actual = Path.cwd()
         carpetas.append(actual)
         carpetas.append(actual / "data")
+        carpetas.append(actual / "terminal_python" / "data")
     except OSError:                       # El directorio actual ya no existe
         pass
     carpetas.append(CARPETA_DATA)
-    carpetas.append(RAIZ_PROYECTO)
+    carpetas.append(PYTHON_DIR)
+    carpetas.append(PROJECT_ROOT)
 
     for carpeta in dict.fromkeys(carpetas):        # Sin duplicados, en orden
         for nombre in NOMBRES_XML_DEFECTO:

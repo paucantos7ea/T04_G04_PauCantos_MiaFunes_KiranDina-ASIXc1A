@@ -130,11 +130,13 @@ def test_palabras_emergentes(analizar, reglas):
 # ══════════════════════════════════════════════════════════════════════════
 
 def test_rutas_por_defecto_organizadas():
-    from conftest import RAIZ
+    from conftest import PROJECT_ROOT, RAIZ
     from app import audit, auth, config, exporter, gestion, rules
     import main as cli
 
-    assert config.BASE_DIR == RAIZ
+    assert config.PYTHON_DIR == config.BASE_DIR == RAIZ
+    assert config.PROJECT_ROOT == PROJECT_ROOT
+    assert config.PAGES_DIR == PROJECT_ROOT / "github pages"
     assert config.CONFIG_DIR == config.CARPETA_CONFIG == RAIZ / "config"
     assert config.DATA_DIR == config.CARPETA_DATA == RAIZ / "data"
     assert config.OUTPUT_DIR == config.CARPETA_OUTPUT == RAIZ / "output"
@@ -149,7 +151,7 @@ def test_rutas_por_defecto_organizadas():
     assert config.RUTA_XML_LIMPIO == exporter.RUTA_XML_LIMPIO == RAIZ / "output" / exporter.NOMBRE_XML_LIMPIO
     assert config.RUTA_CUARENTENA == exporter.RUTA_CUARENTENA == RAIZ / "output" / exporter.NOMBRE_CUARENTENA
     assert config.RUTA_INFORME == exporter.RUTA_INFORME == RAIZ / "output" / exporter.NOMBRE_INFORME
-    assert config.RUTA_INDEX_HTML == RAIZ / "index.html"
+    assert config.RUTA_INDEX_HTML == PROJECT_ROOT / "github pages" / "index.html"
 
     assert rules.RUTA_REGLAS.is_file()
     ruta_xml, aviso = cli.localizar_xml(None)

@@ -1,8 +1,8 @@
-# Regenera el dashboard estático (index.html) y lo publica en GitHub Pages
+# Regenera el dashboard estático ("github pages/index.html") y lo publica en GitHub Pages
 # cada vez que se sube a main/master un cambio en el XML, las reglas o el código.
 #
 # Requisito único: en GitHub → Settings → Pages → Build and deployment →
-# Source: «GitHub Actions» (ver README, sección «Dashboard público en GitHub Pages»).
+# Source: «GitHub Actions».
 
 name: Publicar dashboard en GitHub Pages
 
@@ -10,12 +10,13 @@ on:
   push:
     branches: [main, master]
     paths:
-      - "data/respotes.xml"
-      - "data/incidencies.xml"
-      - "config/rules.json"
-      - "main.py"
-      - "app/**"
-      - "tests/**"
+      - "terminal_python/data/respotes.xml"
+      - "terminal_python/data/incidencies.xml"
+      - "terminal_python/config/rules.json"
+      - "terminal_python/main.py"
+      - "terminal_python/app/**"
+      - "terminal_python/tests/**"
+      - "github pages/**"
       - "requirements.txt"
       - ".github/workflows/pages.yml"
   workflow_dispatch:            # Botón «Run workflow» para publicar a mano
@@ -46,33 +47,24 @@ jobs:
       - name: Instalar dependencias
         run: python3 -m pip install -r requirements.txt
 
-      - name: Ejecutar los tests (motor Python y paridad con el motor JavaScript)
+      - name: Ejecutar los tests
         run: python3 -m pytest -q
 
       # PINs de la pantalla de acceso: secretos del repositorio (Settings → Secrets and
       # variables → Actions → PIN_CONSULTA / PIN_TECNICO). Si no existen, se usan los de
       # fábrica (1234 / 12345). En el HTML solo va su SHA-256 con sal, nunca el PIN.
-      - name: Generar index.html con los datos del XML
+      - name: Generar github pages/index.html con los datos del XML
         env:
           PIN_CONSULTA: ${{ secrets.PIN_CONSULTA }}
           PIN_TECNICO: ${{ secrets.PIN_TECNICO }}
-        run: python3 main.py --html
-
-      # datos.xml = copia del XML analizado: el modo Técnico lo vuelve a analizar en el
-      # navegador cuando cambia las reglas (las mismas incidencias que ya van en index.html)
-      - name: Preparar la carpeta publicada (dashboard + XML)
         run: |
-          mkdir -p _site
-          cp index.html _site/index.html
-          for xml in data/respotes.xml data/incidencies.xml respotes.xml incidencies.xml; do
-            if [ -f "$xml" ]; then cp "$xml" _site/datos.xml; break; fi
-          done
-          touch _site/.nojekyll
+          python3 terminal_python/main.py --html
+          touch "github pages/.nojekyll"
 
-      - name: Subir el sitio
+      - name: Subir la carpeta github pages
         uses: actions/upload-pages-artifact@v3
         with:
-          path: _site
+          path: "github pages"
 
   publicar:
     needs: construir

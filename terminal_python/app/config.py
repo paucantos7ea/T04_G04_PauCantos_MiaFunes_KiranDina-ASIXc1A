@@ -14,20 +14,26 @@ from pathlib import Path
 # Archivos y rutas
 # ══════════════════════════════════════════════════════════════════════════
 
-# Carpeta raíz del proyecto (la que contiene main.py y la carpeta app/)
-BASE_DIR = Path(__file__).resolve().parent.parent
-RAIZ_PROYECTO = BASE_DIR
+# Carpeta del programa Python (terminal_python/) y raíz del repositorio (PROJECTE-1/)
+PYTHON_DIR = Path(__file__).resolve().parent.parent
+PROJECT_ROOT = PYTHON_DIR.parent
+PAGES_DIR = PROJECT_ROOT / "github pages"
 
-# Carpetas organizativas del proyecto
-CONFIG_DIR = BASE_DIR / "config"
-DATA_DIR = BASE_DIR / "data"
-OUTPUT_DIR = BASE_DIR / "output"
-LOGS_DIR = BASE_DIR / "logs"
+# Alias de compatibilidad interna
+BASE_DIR = PYTHON_DIR
+RAIZ_PROYECTO = PYTHON_DIR
+
+# Carpetas organizativas dentro de terminal_python/
+CONFIG_DIR = PYTHON_DIR / "config"
+DATA_DIR = PYTHON_DIR / "data"
+OUTPUT_DIR = PYTHON_DIR / "output"
+LOGS_DIR = PYTHON_DIR / "logs"
 
 CARPETA_CONFIG = CONFIG_DIR
 CARPETA_DATA = DATA_DIR
 CARPETA_OUTPUT = OUTPUT_DIR
 CARPETA_LOGS = LOGS_DIR
+CARPETA_PAGES = PAGES_DIR
 
 # Nombres de archivos estándar
 NOMBRES_XML_DEFECTO: tuple[str, ...] = ("respotes.xml", "incidencies.xml")
@@ -42,7 +48,7 @@ NOMBRE_INFORME = "informe_estado.html"
 NOMBRE_AUDITORIA = "audit.log"
 NOMBRE_HTML = "index.html"
 
-# Rutas centralizadas relativas a BASE_DIR
+# Rutas centralizadas
 RUTA_PINS = CONFIG_DIR / NOMBRE_PINS
 RUTA_REGLAS = CONFIG_DIR / NOMBRE_REGLAS
 RUTA_XML = DATA_DIR / NOMBRE_XML
@@ -52,12 +58,12 @@ RUTA_XML_LIMPIO = OUTPUT_DIR / NOMBRE_XML_LIMPIO
 RUTA_CUARENTENA = OUTPUT_DIR / NOMBRE_CUARENTENA
 RUTA_INFORME = OUTPUT_DIR / NOMBRE_INFORME
 RUTA_AUDITORIA = LOGS_DIR / NOMBRE_AUDITORIA
-RUTA_INDEX_HTML = BASE_DIR / NOMBRE_HTML
+RUTA_INDEX_HTML = PAGES_DIR / NOMBRE_HTML
 
 
 def asegurar_directorios() -> None:
-    """Crea config/, data/, output/ y logs/ automáticamente si no existen."""
-    for carpeta in (CONFIG_DIR, DATA_DIR, OUTPUT_DIR, LOGS_DIR):
+    """Crea config/, data/, output/, logs/ y 'github pages/' si no existen."""
+    for carpeta in (CONFIG_DIR, DATA_DIR, OUTPUT_DIR, LOGS_DIR, PAGES_DIR):
         try:
             carpeta.mkdir(parents=True, exist_ok=True)
         except OSError:
