@@ -1,4 +1,5 @@
 __pycache__/
+*.pyc
 *.py[cod]
 *.tmp
 *.egg-info/
@@ -10,10 +11,13 @@ venv/
 .streamlit/secrets.toml
 legacy_servidor/.streamlit/secrets.toml
 # Datos de trabajo locales
+data/gestion.json
 gestion.json
 # Dashboard generado: lo crea `python3 main.py --html` / GitHub Actions
 index.html
 _site/
 # PINs de acceso y registro de auditoría: nunca al repositorio (es público)
+config/pins.json
 pins.json
+logs/*.log
 audit.log

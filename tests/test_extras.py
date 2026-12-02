@@ -123,3 +123,60 @@ def test_palabras_emergentes(analizar, reglas):
     textos = {t.texto for t in palabras_emergentes(datos.todas, conocidos)}
     assert "navegador" in textos and "tanca inesperadament" in textos
     assert "error" not in textos                          # Ya es palabra clave
+
+
+# ══════════════════════════════════════════════════════════════════════════
+# Estructura de carpetas y rutas por defecto
+# ══════════════════════════════════════════════════════════════════════════
+
+def test_rutas_por_defecto_organizadas():
+    from conftest import RAIZ
+    from app import audit, auth, config, exporter, gestion, rules
+    import main as cli
+
+    assert config.BASE_DIR == RAIZ
+    assert config.CONFIG_DIR == config.CARPETA_CONFIG == RAIZ / "config"
+    assert config.DATA_DIR == config.CARPETA_DATA == RAIZ / "data"
+    assert config.OUTPUT_DIR == config.CARPETA_OUTPUT == RAIZ / "output"
+    assert config.LOGS_DIR == config.CARPETA_LOGS == RAIZ / "logs"
+
+    assert config.RUTA_REGLAS == rules.RUTA_REGLAS == RAIZ / "config" / "rules.json"
+    assert config.RUTA_PINS == auth.RUTA_PINS == RAIZ / "config" / "pins.json"
+    assert config.RUTA_XML == RAIZ / "data" / "incidencies.xml"
+    assert config.RUTA_GESTION == gestion.RUTA_GESTION == RAIZ / "data" / "gestion.json"
+    assert config.RUTA_AUDITORIA == audit.RUTA_AUDITORIA == RAIZ / "logs" / "audit.log"
+    assert config.RUTA_JSON == exporter.RUTA_JSON == RAIZ / "output" / "incidencies.json"
+    assert config.RUTA_XML_LIMPIO == exporter.RUTA_XML_LIMPIO == RAIZ / "output" / exporter.NOMBRE_XML_LIMPIO
+    assert config.RUTA_CUARENTENA == exporter.RUTA_CUARENTENA == RAIZ / "output" / exporter.NOMBRE_CUARENTENA
+    assert config.RUTA_INFORME == exporter.RUTA_INFORME == RAIZ / "output" / exporter.NOMBRE_INFORME
+    assert config.RUTA_INDEX_HTML == RAIZ / "index.html"
+
+    assert rules.RUTA_REGLAS.is_file()
+    ruta_xml, aviso = cli.localizar_xml(None)
+    assert aviso is None and ruta_xml is not None
+    assert ruta_xml.parent == config.CARPETA_DATA
+
+
+def test_creacion_automatica_de_carpetas_al_guardar(analizar, tmp_path):
+    from app import audit, auth, exporter
+
+    ruta_reglas = tmp_path / "cfg" / "rules.json"
+    assert cargar_reglas(ruta_reglas).origen == "rules.json"
+    assert ruta_reglas.is_file()
+
+    ruta_pins = tmp_path / "cfg_pins" / "pins.json"
+    assert auth.GestorAuth(ruta_pins, entorno={}).pins()["consulta"] == "1234"
+    assert ruta_pins.is_file()
+
+    ruta_gestion = tmp_path / "datos" / "gestion.json"
+    GestorReparaciones(ruta_gestion).actualizar("1", "En curso")
+    assert ruta_gestion.is_file()
+
+    ruta_log = tmp_path / "registros" / "audit.log"
+    audit.registrar("Técnico", audit.ACCESO, "Prueba", ruta_log)
+    assert ruta_log.is_file()
+
+    datos = analizar(inc("1"), inc("2", fecha="09/10/1668"))
+    assert exporter.guardar_xml_limpio(datos.validas, tmp_path / "out" / "limpio.xml").is_file()
+    assert exporter.guardar_cuarentena_csv(datos.anomalas, tmp_path / "out" / "c.csv").is_file()
+    assert exporter.guardar_informe_estado(datos, ruta=tmp_path / "out" / "inf.html").is_file()

@@ -10,9 +10,9 @@ on:
   push:
     branches: [main, master]
     paths:
-      - "respotes.xml"
-      - "incidencies.xml"
-      - "rules.json"
+      - "data/respotes.xml"
+      - "data/incidencies.xml"
+      - "config/rules.json"
       - "main.py"
       - "app/**"
       - "tests/**"
@@ -64,7 +64,7 @@ jobs:
         run: |
           mkdir -p _site
           cp index.html _site/index.html
-          for xml in respotes.xml incidencies.xml; do
+          for xml in data/respotes.xml data/incidencies.xml respotes.xml incidencies.xml; do
             if [ -f "$xml" ]; then cp "$xml" _site/datos.xml; break; fi
           done
           touch _site/.nojekyll

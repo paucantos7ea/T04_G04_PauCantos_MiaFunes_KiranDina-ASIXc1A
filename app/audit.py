@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Registro persistente de auditoría en audit.log (UTF-8, solo se añade al final).
+"""Registro persistente de auditoría en logs/audit.log (UTF-8, solo se añade al final).
 
 Una línea por evento:
 
@@ -17,9 +17,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from app.config import RAIZ_PROYECTO
-
-RUTA_AUDITORIA = RAIZ_PROYECTO / "audit.log"
+from app.config import RUTA_AUDITORIA
 
 ACCESO = "ACCESO"
 ACCESO_FALLIDO = "ACCESO_FALLIDO"
@@ -62,7 +60,9 @@ def registrar(rol: str, accion: str, detalle: str, ruta: Path | None = None,
     aceptable, la interfaz decide cómo avisar.
     """
     linea = formatear(rol, accion, detalle, ahora)
-    with _bloqueo, Path(ruta or RUTA_AUDITORIA).open("a", encoding="utf-8", newline="\n") as f:
+    destino = Path(ruta or RUTA_AUDITORIA)
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    with _bloqueo, destino.open("a", encoding="utf-8", newline="\n") as f:
         f.write(linea + "\n")
     return linea
 

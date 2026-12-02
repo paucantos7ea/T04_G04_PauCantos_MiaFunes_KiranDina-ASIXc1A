@@ -11,8 +11,8 @@ Uso (desde cualquier carpeta y en cualquier sistema operativo):
     python3 main.py --demo                   # inyecta 1 crítica + 1 anomalía de prueba
 
 Búsqueda automática del XML si no se pasa --file:
-    1. Directorio actual desde el que se lanza el comando (Path.cwd()).
-    2. Carpeta raíz del proyecto (donde está este main.py).
+    1. Directorio actual desde el que se lanza el comando (Path.cwd()) y su subcarpeta data/.
+    2. Carpeta data/ del proyecto (y, como respaldo, la raíz del proyecto).
     3. Si no está en ninguna, se pide la ruta de forma interactiva y no se
        continúa hasta que el archivo exista.
 """
@@ -61,8 +61,8 @@ def crear_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="main.py",
         description="Escáner y analizador interactivo de incidencias en XML (CLI + GitHub Pages).",
-        epilog="Sin --file se busca respotes.xml o incidencies.xml en el directorio "
-               "actual y en la carpeta del proyecto.")
+        epilog="Sin --file se busca respotes.xml o incidencies.xml en data/, el directorio "
+               "actual y la carpeta del proyecto.")
     parser.add_argument("-f", "--file", metavar="RUTA",
                         help="ruta al archivo XML (relativa al directorio actual o absoluta)")
     parser.add_argument("--html", action="store_true",
@@ -76,18 +76,24 @@ def crear_parser() -> argparse.ArgumentParser:
 
 
 def generar_html(args: argparse.Namespace) -> int:
-    """`--html`: analiza el XML y escribe index.html. Solo usa la biblioteca
-    estándar (no necesita rich ni questionary), así funciona tal cual en GitHub Actions."""
+    """`--html`: analiza el XML y escribe index.html (y salidas en output/ + audit.log).
+    Solo usa la biblioteca estándar (no necesita rich ni questionary), así funciona
+    tal cual en GitHub Actions."""
+    from app import audit
     from app.auth import ErrorAuth
-    from app.html_builder import NOMBRE_HTML, generar_desde_xml
+    from app.config import RUTA_INDEX_HTML, asegurar_directorios
+    from app.exporter import guardar_cuarentena_csv, guardar_informe_estado, guardar_xml_limpio
+    from app.gestion import ErrorGestion, GestorReparaciones
+    from app.html_builder import generar_desde_xml
     from app.models import ErrorCarga
     from app.utils import limpiar_ruta
 
+    asegurar_directorios()
     ruta, aviso = localizar_xml(args.file)
     if ruta is None:
         print(f"ERROR: {aviso}", file=sys.stderr)
         return 1
-    destino = limpiar_ruta(args.salida) if args.salida else RAIZ_PROYECTO / NOMBRE_HTML
+    destino = limpiar_ruta(args.salida) if args.salida else RUTA_INDEX_HTML
     try:
         salida, datos = generar_desde_xml(ruta, destino)
     except ErrorCarga as error:
@@ -100,10 +106,39 @@ def generar_html(args: argparse.Namespace) -> int:
     except OSError as error:
         print(f"ERROR: no se ha podido escribir {destino}: {error}", file=sys.stderr)
         return 1
+
+    salidas_extra: list[Path] = []
+    if not args.salida:
+        try:
+            seguimiento = GestorReparaciones().todos()
+        except ErrorGestion:
+            seguimiento = {}
+        try:
+            salidas_extra = [
+                guardar_xml_limpio(datos.validas),
+                guardar_cuarentena_csv(datos.anomalas),
+                guardar_informe_estado(datos, seguimiento=seguimiento),
+            ]
+        except OSError as error:
+            print(f"AVISO: no se han podido guardar las salidas en output/: {error}",
+                  file=sys.stderr)
+        try:
+            audit.registrar(
+                "Sistema",
+                audit.EXPORTACION,
+                f"Generación de {salida.name} desde {ruta.name} "
+                f"({datos.resumen.validas} válidas, {datos.resumen.anomalas} bloqueadas)",
+            )
+        except OSError:
+            pass
+
     r = datos.resumen
+    resumen_extra = (f"\n  Salidas: {', '.join(p.name for p in salidas_extra)} (en output/)"
+                     if salidas_extra else "")
     print(f"✔ {salida} generado ({salida.stat().st_size / 1_048_576:.1f} MB)\n"
           f"  Fuente: {ruta}\n"
-          f"  {r.total} incidencias: {r.validas} válidas, {r.anomalas} bloqueadas\n"
+          f"  {r.total} incidencias: {r.validas} válidas, {r.anomalas} bloqueadas"
+          f"{resumen_extra}\n"
           f"  Ábrelo con doble clic o publícalo en GitHub Pages (ver README).")
     return 0
 
@@ -124,6 +159,10 @@ def inyectar_demo(args: argparse.Namespace) -> int:
     except OSError as error:
         print(f"ERROR: no se ha podido escribir {ruta}: {error}", file=sys.stderr)
         return 1
+    try:
+        ruta_git = ruta.resolve().relative_to(RAIZ_PROYECTO).as_posix()
+    except ValueError:
+        ruta_git = ruta.name
     print(f"✔ Inyectadas 2 incidencias de prueba en {ruta}\n"
           f"  #{resultado.id_valida}  VÁLIDA · Crítica · caída general de la red en la "
           f"Primera planta (fecha de hoy)\n"
@@ -131,13 +170,13 @@ def inyectar_demo(args: argparse.Namespace) -> int:
           f"tipo Faker\n"
           f"  Total en el archivo: {resultado.total} incidencias.\n"
           f"  Ejecuta `python3 main.py --html` para regenerar el dashboard con los nuevos datos.\n"
-          f"  Para deshacerlo (si el XML está en Git): git checkout -- \"{ruta.name}\"")
+          f"  Para deshacerlo (si el XML está en Git): git checkout -- \"{ruta_git}\"")
     return 0
 
 
 def localizar_xml(argumento: str | None) -> tuple[Path | None, str | None]:
     """Devuelve (ruta encontrada, aviso). Si la ruta es None, hay que pedirla."""
-    from app.config import NOMBRES_XML_DEFECTO
+    from app.config import CARPETA_DATA, NOMBRES_XML_DEFECTO
     from app.utils import limpiar_ruta
 
     if argumento:
@@ -148,9 +187,12 @@ def localizar_xml(argumento: str | None) -> tuple[Path | None, str | None]:
 
     carpetas: list[Path] = []
     try:
-        carpetas.append(Path.cwd())
+        actual = Path.cwd()
+        carpetas.append(actual)
+        carpetas.append(actual / "data")
     except OSError:                       # El directorio actual ya no existe
         pass
+    carpetas.append(CARPETA_DATA)
     carpetas.append(RAIZ_PROYECTO)
 
     for carpeta in dict.fromkeys(carpetas):        # Sin duplicados, en orden

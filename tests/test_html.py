@@ -212,9 +212,9 @@ def test_paridad_motor_js_casos_dificiles(casos, reglas, tmp_path):
 
 
 @pytest.mark.skipif(NAVEGADOR is None, reason="no hay Chromium/Chrome instalado")
-@pytest.mark.skipif(not (RAIZ / "incidencies.xml").exists(), reason="sin el XML real")
+@pytest.mark.skipif(not (RAIZ / "data" / "incidencies.xml").exists(), reason="sin el XML real")
 def test_paridad_motor_js_xml_real(reglas, tmp_path):
-    ruta = RAIZ / "incidencies.xml"
+    ruta = RAIZ / "data" / "incidencies.xml"
     datos = analizar_archivo(ruta, hoy=HOY, reglas=reglas)
     res = _paridad(generar_html(datos, reglas, AHORA, HOY, PINES), tmp_path, ruta.read_text(encoding="utf-8"))
     assert "error" not in res, res.get("error")
@@ -318,10 +318,10 @@ ARNES_OPERACIONES = r"""
 
 
 @pytest.mark.skipif(NAVEGADOR is None, reason="no hay Chromium/Chrome instalado")
-@pytest.mark.skipif(not (RAIZ / "incidencies.xml").exists(), reason="sin el XML real")
+@pytest.mark.skipif(not (RAIZ / "data" / "incidencies.xml").exists(), reason="sin el XML real")
 def test_paridad_masivas_duplicados_sla(reglas, tmp_path):
     from app.analytics import detectar_duplicados, detectar_tormentas, fuera_de_sla, similitud
-    datos = analizar_archivo(RAIZ / "incidencies.xml", hoy=HOY, reglas=reglas)
+    datos = analizar_archivo(RAIZ / "data" / "incidencies.xml", hoy=HOY, reglas=reglas)
     html = generar_html(datos, reglas, AHORA, HOY, PINES)
     extra = ('<script type="application/json" id="pares">'
              + json.dumps(PARES_SIMILITUD).replace("<", "\\u003c") + "</script>" + ARNES_OPERACIONES)

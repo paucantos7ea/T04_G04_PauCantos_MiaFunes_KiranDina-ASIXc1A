@@ -23,7 +23,7 @@ from rich.text import Text
 
 from app.analytics import Analizador, analizar_archivo
 from app.config import (CATEGORIAS, MESES, NEON_AMARILLO, NEON_CIAN, NEON_ROJO, NEON_ROSA,
-                        NEON_VERDE, NIVELES, NOMBRE_JSON)
+                        NEON_VERDE, NIVELES, NOMBRE_JSON, RUTA_JSON)
 from app.exporter import (escribir_json, fusionar, leer_json_existente,
                           registros_json)
 from app.models import ErrorCarga, ErrorExportacion, Incidencia
@@ -452,12 +452,12 @@ class App:
         self.entrada.pausa()
 
     def guardar_json(self) -> None:
-        """Exporta las válidas a incidencies.json, en la misma carpeta que el XML.
+        """Exporta las válidas a output/incidencies.json.
 
         * Si no existe, lo crea.
         * Si existe: sobreescribir, añadir sin duplicar IDs o cancelar.
         """
-        ruta_json = self.datos.ruta.parent / NOMBRE_JSON
+        ruta_json = RUTA_JSON
         nuevos = registros_json(self.datos.validas)
 
         self.consola.clear()

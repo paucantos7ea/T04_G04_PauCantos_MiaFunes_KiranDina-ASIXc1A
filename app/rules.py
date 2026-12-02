@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""Reglas editables del motor: carga, validación, compilación y guardado de rules.json.
+"""Reglas editables del motor: carga, validación, compilación y guardado de config/rules.json.
 
-rules.json vive en la raíz del proyecto. Si no existe se genera con los
+config/rules.json vive en la carpeta de configuración del proyecto. Si no existe se genera con los
 valores de fábrica de config.REGLAS_POR_DEFECTO. Si existe pero está dañado
 NO se sobrescribe: se usan los valores de fábrica en memoria y se avisa.
 
@@ -25,10 +25,9 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from app.config import NOMBRE_REGLAS, RAIZ_PROYECTO, REGLAS_POR_DEFECTO
+from app.config import NOMBRE_REGLAS, REGLAS_POR_DEFECTO, RUTA_REGLAS
 from app.utils import normalizar
 
-RUTA_REGLAS = RAIZ_PROYECTO / NOMBRE_REGLAS
 NUNCA = re.compile(r"(?!x)x")              # Patrón que no encaja con nada
 
 _bloqueo = threading.Lock()
@@ -196,6 +195,7 @@ class Reglas:
 
 def _escribir(ruta: Path, datos: dict) -> None:
     """Escritura atómica: .tmp + replace (el archivo nunca queda a medias)."""
+    ruta.parent.mkdir(parents=True, exist_ok=True)
     temporal = ruta.with_name(ruta.name + ".tmp")
     try:
         with temporal.open("w", encoding="utf-8", newline="\n") as fichero:

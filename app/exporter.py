@@ -16,7 +16,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from app.config import (ETIQUETA_CAMPO, ETIQUETA_INCIDENCIA, ETIQUETA_RAIZ, NIVELES,
-                        SLA_HORAS)
+                        NOMBRE_CUARENTENA, NOMBRE_INFORME, NOMBRE_XML_LIMPIO, RUTA_CUARENTENA,
+                        RUTA_INFORME, RUTA_JSON, RUTA_XML_LIMPIO, SLA_HORAS)
 from app.models import ErrorExportacion, Incidencia
 
 if TYPE_CHECKING:                       # Solo para anotaciones: sin importaciones circulares
@@ -43,6 +44,7 @@ def escribir_json(ruta: Path, datos: list[Any]) -> None:
     Si la escritura falla a mitad, el JSON anterior queda intacto. Los OSError
     (permisos, disco lleno...) se propagan para que la interfaz los muestre.
     """
+    ruta.parent.mkdir(parents=True, exist_ok=True)
     temporal = ruta.with_name(ruta.name + ".tmp")
     try:
         with temporal.open("w", encoding="utf-8", newline="\n") as fichero:
@@ -83,10 +85,31 @@ def fusionar(existentes: list[Any], nuevos: list[dict[str, str]]) -> tuple[list[
 # XML limpio y cuarentena
 # ══════════════════════════════════════════════════════════════════════════
 
-NOMBRE_XML_LIMPIO = "respotes_limpio.xml"
-NOMBRE_CUARENTENA = "cuarentena.csv"
 COLUMNAS_CUARENTENA = ["id", "tipo_anomalia", "campo_afectado", "regla", "motivo",
                        "valor_detectado", "auto_reparada"]
+
+
+def _escribir_bytes(ruta: Path, contenido: bytes) -> Path:
+    """Escritura atómica de archivos binarios/texto en output/ (crea la carpeta si falta)."""
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    temporal = ruta.with_name(ruta.name + ".tmp")
+    try:
+        temporal.write_bytes(contenido)
+        temporal.replace(ruta)
+    except OSError:
+        temporal.unlink(missing_ok=True)
+        raise
+    return ruta
+
+
+def guardar_xml_limpio(validas: list[Incidencia], ruta: Path | None = None) -> Path:
+    """Escribe el XML limpio en output/respotes_limpio.xml (o en la ruta indicada)."""
+    return _escribir_bytes(Path(ruta or RUTA_XML_LIMPIO), xml_limpio(validas))
+
+
+def guardar_cuarentena_csv(anomalas: list[Incidencia], ruta: Path | None = None) -> Path:
+    """Escribe cuarentena.csv en output/cuarentena.csv (o en la ruta indicada)."""
+    return _escribir_bytes(Path(ruta or RUTA_CUARENTENA), cuarentena_csv(anomalas))
 
 
 def xml_limpio(validas: list[Incidencia]) -> bytes:
@@ -130,7 +153,6 @@ def cuarentena_csv(anomalas: list[Incidencia]) -> bytes:
 # Informe ejecutivo (informe_estado.html)
 # ══════════════════════════════════════════════════════════════════════════
 
-NOMBRE_INFORME = "informe_estado.html"
 COLOR_NIVEL_INFORME = {"Crítica": "#d13438", "Alta": "#e8590c", "Media": "#d4a106",
                        "Leve": "#2f74d0"}
 
@@ -348,9 +370,17 @@ def informe_estado(datos: "Analizador", seguimiento: Mapping[str, Any] | None = 
 <h2>Tickets críticos y altos fuera de SLA</h2>
 {seccion_sla}
 
-<footer>Informe generado automáticamente a partir del XML y de gestion.json. Para guardarlo
+<footer>Informe generado automáticamente a partir del XML y de data/gestion.json. Para guardarlo
 como PDF: Imprimir → «Guardar como PDF».</footer>
 </main>
 </body>
 </html>
 """
+
+
+def guardar_informe_estado(datos: "Analizador", seguimiento: Mapping[str, Any] | None = None,
+                           ruta: Path | None = None, ahora: datetime | None = None,
+                           tormentas: list | None = None, duplicados: list | None = None) -> Path:
+    """Escribe el informe ejecutivo en output/informe_estado.html (o en la ruta indicada)."""
+    contenido = informe_estado(datos, seguimiento, ahora, tormentas, duplicados)
+    return _escribir_bytes(Path(ruta or RUTA_INFORME), contenido.encode("utf-8"))

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Seguimiento de reparaciones en gestion.json (el XML original NUNCA se toca).
+"""Seguimiento de reparaciones en data/gestion.json (el XML original NUNCA se toca).
 
 Formato, indexado por id de incidencia:
 
@@ -33,10 +33,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from app.config import (ESTADO_GESTION_DEFECTO, ESTADOS_GESTION, NOMBRE_GESTION,
-                        RAIZ_PROYECTO)
+from app.config import ESTADO_GESTION_DEFECTO, ESTADOS_GESTION, RUTA_GESTION
 
-RUTA_GESTION = RAIZ_PROYECTO / NOMBRE_GESTION
 MAX_HISTORIAL = 20
 MAX_NOTA = 500
 
@@ -145,6 +143,7 @@ class GestorReparaciones:
         return EstadoReparacion(estado, nota, marca, inicio, resolucion, duracion)
 
     def _escribir(self, datos: dict) -> None:
+        self.ruta.parent.mkdir(parents=True, exist_ok=True)
         temporal = self.ruta.with_name(self.ruta.name + ".tmp")
         try:
             with temporal.open("w", encoding="utf-8", newline="\n") as fichero:

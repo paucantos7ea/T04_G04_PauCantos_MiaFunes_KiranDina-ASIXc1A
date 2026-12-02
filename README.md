@@ -36,9 +36,9 @@ python3 -m pip install -r requirements.txt
 ## Uso
 
 ```bash
-python3 main.py                              # menú interactivo de terminal; busca el XML automáticamente
-python3 main.py --file datos/incidencies.xml # ruta concreta al archivo XML
-python3 main.py --html                       # genera index.html estático para GitHub Pages
+python3 main.py                              # menú interactivo de terminal; busca el XML en data/ automáticamente
+python3 main.py --file data/incidencies.xml  # ruta concreta al archivo XML
+python3 main.py --html                       # genera index.html estático para GitHub Pages (en la raíz)
 python3 main.py --html --salida web.html     # genera el dashboard en una ruta personalizada
 python3 main.py --demo                       # inyecta 1 crítica + 1 anomalía de prueba en el XML
 python3 main.py --help
@@ -46,8 +46,8 @@ python3 main.py --help
 
 **Si no se pasa `--file`**, el programa busca `respotes.xml` o `incidencies.xml`, por este orden:
 
-1. En el directorio actual (`Path.cwd()`).
-2. En la carpeta raíz del proyecto (donde está `main.py`).
+1. En el directorio actual (`Path.cwd()`) y su subcarpeta `data/`.
+2. En la carpeta `data/` del proyecto (y, como respaldo, la raíz del proyecto).
 3. Si no lo encuentra, en el modo terminal solicita la ruta de forma interactiva.
 
 ## Dashboard público en GitHub Pages (`index.html`)
@@ -80,7 +80,7 @@ Al abrir `index.html`, la pantalla bloqueante de PIN impide ver el panel hasta a
 **Dónde se configuran los PINs** (por prioridad):
 
 1. Variables de entorno `PIN_CONSULTA` y `PIN_TECNICO` (recomendado en GitHub Actions mediante *Settings → Secrets and variables → Actions*).
-2. `pins.json` en la raíz del proyecto (se genera automáticamente con `1234` / `12345` si no existe y está en `.gitignore` para no exponerlo en repositorios públicos).
+2. `config/pins.json` (se genera automáticamente con `1234` / `12345` si no existe y está en `.gitignore` para no exponerlo en repositorios públicos).
 
 En `index.html` nunca se incrustan los PINs en texto plano: solo su huella **SHA-256 con sal aleatoria**. Incluye freno contra fuerza bruta (5 intentos fallidos) y registro de auditoría en formato `[YYYY-MM-DD HH:MM:SS] [ROL] [ACCIÓN] Detalle`.
 
@@ -117,7 +117,7 @@ python3 main.py --demo
 python3 main.py --html
 ```
 
-Inyecta 1 incidencia válida Crítica (fecha de hoy) y 1 anomalía evidente en el XML para probar el motor y regenerar el dashboard. Para revertir en Git: `git checkout -- incidencies.xml`.
+Inyecta 1 incidencia válida Crítica (fecha de hoy) y 1 anomalía evidente en el XML para probar el motor y regenerar el dashboard. Para revertir en Git: `git checkout -- data/incidencies.xml`.
 
 ## Tests
 
@@ -126,35 +126,50 @@ python3 -m compileall .
 python3 -m pytest
 ```
 
-Cubren el motor de validación y auto-reparación, `rules.json`, `gestion.json`, detección de tormentas y duplicados, MTTR/SLA, informe ejecutivo, autenticación por PIN y `audit.log`, así como el dashboard estático (`index.html`), pantalla de PIN, estructura en acordeones y paridad exacta Python ↔ JavaScript.
+Cubren el motor de validación y auto-reparación, `config/rules.json`, `data/gestion.json`, detección de tormentas y duplicados, MTTR/SLA, informe ejecutivo, autenticación por PIN (`config/pins.json`) y `logs/audit.log`, así como el dashboard estático (`index.html`), pantalla de PIN, estructura en acordeones y paridad exacta Python ↔ JavaScript.
 
 ## Estructura del repositorio
 
 ```text
-main.py                    Punto de entrada CLI (--html, --demo y menú interactivo)
-rules.json                 Reglas editables de clasificación y léxico técnico
-requirements.txt           Dependencias ligeras (CLI + tests)
 .github/workflows/
-  pages.yml                CI/CD: ejecuta tests, regenera index.html y despliega en GitHub Pages
-app/
-  config.py                Constantes, regex de campos y reglas por defecto
-  rules.py                 Carga, validación y guardado de rules.json
-  models.py                Modelos de datos (Incidencia, Anomalia, Reparacion, etc.)
-  utils.py                 Utilidades de texto, rutas y fechas
-  parser.py                Carga y validación estructural del XML
-  validator.py             Auto-reparación, anomalías, coherencia técnica y severidad
-  analytics.py             Métricas, radar, tormentas, duplicados, MTTR y SLA
-  exporter.py              XML limpio, cuarentena CSV, JSON e informe_estado.html
-  gestion.py               Seguimiento de reparaciones y marcas de tiempo
-  demo.py                  Inyector de incidencias de prueba (--demo)
-  auth.py                  Gestión de PINs (pins.json / env) y freno de fuerza bruta
-  audit.py                 Registro de auditoría en formato audit.log
-  html_builder.py          Generador de index.html autocontenido para GitHub Pages
-  estatico/                Plantilla HTML en acordeones, CSS Claro/Oscuro y JS (motor, operaciones, técnico, acceso)
-  ui/                      Menú interactivo de terminal (Rich + questionary)
-tests/                     Suite de pruebas pytest
-legacy_servidor/           Código archivado del antiguo servidor Streamlit y túneles (web.py, tunel.py, .streamlit/)
-legacy/                    Versión monolítica anterior (referencia histórica)
+  pages.yml                  CI/CD: ejecuta tests, regenera index.html y despliega en GitHub Pages
+app/                         Código fuente modular
+  config.py                  Constantes, rutas de carpetas, regex de campos y reglas por defecto
+  rules.py                   Carga, validación y guardado de config/rules.json
+  models.py                  Modelos de datos (Incidencia, Anomalia, Reparacion, etc.)
+  utils.py                   Utilidades de texto, rutas y fechas
+  parser.py                  Carga y validación estructural del XML
+  validator.py               Auto-reparación, anomalías, coherencia técnica y severidad
+  analytics.py               Métricas, radar, tormentas, duplicados, MTTR y SLA
+  exporter.py                Exportación a output/ (XML limpio, CSV cuarentena, JSON e informe HTML)
+  gestion.py                 Seguimiento de reparaciones y marcas de tiempo (data/gestion.json)
+  demo.py                    Inyector de incidencias de prueba (--demo)
+  auth.py                    Gestión de PINs (config/pins.json / env) y freno de fuerza bruta
+  audit.py                   Registro de auditoría en formato logs/audit.log
+  html_builder.py            Generador de index.html autocontenido para GitHub Pages
+  estatico/                  Plantilla HTML en acordeones, CSS Claro/Oscuro y JS (motor, operaciones, técnico, acceso)
+  ui/                        Menú interactivo de terminal (Rich + questionary)
+config/                      Configuración editable sin tocar código
+  rules.json                 Reglas editables de clasificación y léxico técnico
+  pins.json                  PINs locales (autogenerado, en .gitignore)
+data/                        Datos de entrada y estado persistente
+  incidencies.xml            Dataset principal de incidencias
+  incidències.csv            Dataset CSV original de apoyo
+  gestion.json               Estado local de reparaciones (autogenerado, en .gitignore)
+output/                      Archivos generados y exportados
+  incidencies.json           Incidencias válidas exportadas en JSON
+  respotes_limpio.xml        XML limpio exportado (al exportar)
+  cuarentena.csv             Anomalías bloqueadas en CSV (al exportar)
+  informe_estado.html        Informe ejecutivo imprimible (al exportar)
+logs/                        Registros de auditoría
+  audit.log                  Log persistente de eventos (autogenerado, en .gitignore)
+tests/                       Suite de pruebas pytest
+legacy_servidor/             Código antiguo archivado (web.py, tunel.py, .streamlit/, legacy/, +/, Programas +/)
+index.html                   Dashboard público para GitHub Pages (generado en raíz, en .gitignore)
+main.py                      Punto de entrada CLI (--html, --demo y menú interactivo)
+requirements.txt             Dependencias ligeras (CLI + tests)
+README.md                    Documentación del proyecto
+.gitignore                   Exclusiones de Git
 ```
 
-> **Archivos locales no versionados (`.gitignore`):** `index.html` (regenerado en cada despliegue por GitHub Actions), `pins.json`, `audit.log`, `gestion.json` y cachés de Python/pytest.
+> **Archivos locales no versionados (`.gitignore`):** `index.html` (regenerado en cada despliegue por GitHub Actions), `config/pins.json`, `logs/audit.log`, `data/gestion.json` y cachés de Python/pytest.

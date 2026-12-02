@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Informe de estado · 02/12/2026</title>
+<style>
+:root { --texto:#1b1f27; --suave:#5d6573; --borde:#e1e4ea; --fondo:#f6f7f9; --acento:#3e63dd; }
+* { box-sizing:border-box; }
+body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  color:var(--texto); background:var(--fondo); }
+.hoja { max-width:960px; margin:24px auto; background:#fff; padding:40px 48px;
+  border:1px solid var(--borde); border-radius:14px; }
+header { display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap;
+  border-bottom:3px solid var(--acento); padding-bottom:14px; margin-bottom:20px; }
+h1 { font-size:1.6rem; margin:0; }
+h2 { font-size:1.08rem; margin:28px 0 10px; padding-bottom:4px; border-bottom:1px solid var(--borde); }
+.emision { color:var(--suave); font-size:.88rem; text-align:right; }
+.resumen { background:#eef2ff; border-left:4px solid var(--acento); padding:12px 16px;
+  border-radius:8px; }
+.resumen p { margin:.3rem 0; }
+.kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+.kpi { border:1px solid var(--borde); border-top:4px solid var(--c); border-radius:10px; padding:10px 12px; }
+.kpi .e { font-size:.72rem; text-transform:uppercase; letter-spacing:.05em; color:var(--suave); }
+.kpi .v { font-size:1.6rem; font-weight:700; line-height:1.2; }
+.kpi .s { font-size:.8rem; color:var(--suave); }
+table { width:100%; border-collapse:collapse; font-size:.88rem; }
+th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--borde); vertical-align:top; }
+th { font-size:.74rem; text-transform:uppercase; letter-spacing:.04em; color:var(--suave); }
+td.n { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.barra { height:10px; border-radius:5px; background:var(--c); min-width:2px; }
+.pista { background:#eef0f4; border-radius:5px; }
+.etiqueta { display:inline-block; padding:0 8px; border-radius:999px; color:#fff; font-size:.76rem;
+  font-weight:600; background:var(--c); }
+.alerta { color:#b42318; font-weight:600; }
+.nota { color:var(--suave); font-size:.8rem; }
+footer { margin-top:28px; color:var(--suave); font-size:.78rem; border-top:1px solid var(--borde); padding-top:10px; }
+@media (max-width:700px) { .hoja { padding:20px 16px; margin:0; border-radius:0; }
+  .kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@page { size:A4; margin:14mm; }
+@media print {
+  body { background:#fff; font-size:11pt; }
+  .hoja { margin:0; padding:0; border:0; max-width:none; }
+  h2 { break-after:avoid; }
+  table, .kpis, .resumen { break-inside:avoid; }
+  tr { break-inside:avoid; }
+  * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+}
+</style>
+</head>
+<body>
+<main class="hoja">
+<header>
+  <div><h1>Informe ejecutivo de incidencias</h1>
+  <div class="nota">Monitor XML de incidencias · fuente: incidencies.xml</div></div>
+  <div class="emision">Emitido el<br><b>02/12/2026</b> a las <b>08:30</b></div>
+</header>
+
+<h2>Resumen ejecutivo</h2>
+<div class="resumen"><p>Se han procesado <b>4.603</b> registros del archivo <b>incidencies.xml</b>: <b>1.203</b> son incidencias válidas (26,1 %) y <b>3.400</b> se han bloqueado como basura o datos imposibles (73,9 %).</p><p>La ubicación más afectada es <b>Primera planta</b>, con 484 incidencias (40,2 % de las válidas).</p><p>Hay <b>0</b> incidencias críticas y <b>246</b> altas; <span class='alerta'>246 superan su SLA sin resolverse</span>.</p><p>Se detectan <b>102</b> tormentas de incidencias (102 sin resolver del todo) y <b>10</b> grupos de tickets duplicados: descontándolos, las válidas equivalen a unos <b>965</b> fallos distintos.</p><p>Reparaciones: 0 resueltas de 1.203 (0,0 %); tiempo medio de resolución (MTTR): <b>—</b> (aún no hay reparaciones con tiempo medido).</p></div>
+
+<h2>Indicadores clave</h2>
+<div class="kpis"><div class="kpi" style="--c:#3e63dd"><div class="e">Total procesadas</div><div class="v">4.603</div><div class="s">incidencies.xml</div></div><div class="kpi" style="--c:#30a46c"><div class="e">% Válidas</div><div class="v">26,1 %</div><div class="s">1.203 incidencias</div></div><div class="kpi" style="--c:#e5484d"><div class="e">% Basura bloqueada</div><div class="v">73,9 %</div><div class="s">3.400 registros</div></div><div class="kpi" style="--c:#8e4ec6"><div class="e">MTTR</div><div class="v">—</div><div class="s">0 resueltas medidas</div></div></div>
+
+<h2>Plantas y oficinas más afectadas</h2>
+<table><thead><tr><th>Planta / oficina</th><th>Incid.</th><th>% válidas</th>
+<th>Críticas + altas</th><th></th></tr></thead><tbody><tr><td>Primera planta</td><td class='n'>484</td><td class='n'>40,2 %</td><td class='n'>97</td><td style='width:38%'><div class='pista'><div class='barra' style='--c:#3e63dd;width:100.0%'></div></div></td></tr><tr><td>Planta baixa</td><td class='n'>356</td><td class='n'>29,6 %</td><td class='n'>72</td><td style='width:38%'><div class='pista'><div class='barra' style='--c:#3e63dd;width:73.6%'></div></div></td></tr><tr><td>Segona planta</td><td class='n'>333</td><td class='n'>27,7 %</td><td class='n'>70</td><td style='width:38%'><div class='pista'><div class='barra' style='--c:#3e63dd;width:68.8%'></div></div></td></tr><tr><td>Recepció</td><td class='n'>28</td><td class='n'>2,3 %</td><td class='n'>7</td><td style='width:38%'><div class='pista'><div class='barra' style='--c:#3e63dd;width:5.8%'></div></div></td></tr><tr><td>Sala de reunions</td><td class='n'>2</td><td class='n'>0,2 %</td><td class='n'>0</td><td style='width:38%'><div class='pista'><div class='barra' style='--c:#3e63dd;width:0.4%'></div></div></td></tr></tbody></table>
+
+<h2>Desglose por severidad</h2>
+<table><thead><tr><th>Severidad</th><th>Incid.</th><th>%</th><th>MTTR</th><th>SLA</th>
+<th>Fuera de SLA</th></tr></thead><tbody><tr><td><span class='etiqueta' style='--c:#d13438'>Crítica</span></td><td class='n'>0</td><td class='n'>0,0 %</td><td class='n'>—</td><td class='n'>4 h</td><td class='n'>0</td></tr><tr><td><span class='etiqueta' style='--c:#e8590c'>Alta</span></td><td class='n'>246</td><td class='n'>20,4 %</td><td class='n'>—</td><td class='n'>24 h</td><td class='n'>246</td></tr><tr><td><span class='etiqueta' style='--c:#d4a106'>Media</span></td><td class='n'>953</td><td class='n'>79,2 %</td><td class='n'>—</td><td class='n'>—</td><td class='n'>—</td></tr><tr><td><span class='etiqueta' style='--c:#2f74d0'>Leve</span></td><td class='n'>4</td><td class='n'>0,3 %</td><td class='n'>—</td><td class='n'>—</td><td class='n'>—</td></tr></tbody></table>
+
+<h2>Tormentas de incidencias (incidencias masivas)</h2>
+<p class="nota">≥ 3 incidencias de la misma categoría en la misma planta u oficina el mismo día.</p>
+<table><thead><tr><th>Planta / oficina</th><th>Fecha</th><th>Categoría</th><th>Síntoma principal</th><th>Incid.</th></tr></thead><tbody><tr><td>Primera planta</td><td>02/12/2025</td><td>Sobretaula</td><td>Software o error genérico</td><td class='n'>6</td></tr><tr><td>Primera planta</td><td>27/03/2026</td><td>Sobretaula</td><td>El equipo no arranca</td><td class='n'>5</td></tr><tr><td>Segona planta</td><td>26/12/2025</td><td>Programari</td><td>Software o error genérico</td><td class='n'>5</td></tr><tr><td>Primera planta</td><td>26/11/2025</td><td>Sobretaula</td><td>Software o error genérico</td><td class='n'>5</td></tr><tr><td>Primera planta</td><td>22/07/2026</td><td>Programari</td><td>Software o error genérico</td><td class='n'>4</td></tr><tr><td>Primera planta</td><td>20/07/2026</td><td>Sobretaula</td><td>El equipo no arranca</td><td class='n'>4</td></tr><tr><td>Primera planta</td><td>07/07/2026</td><td>Programari</td><td>Software o error genérico</td><td class='n'>4</td></tr><tr><td>Segona planta</td><td>24/06/2026</td><td>Programari</td><td>Software o error genérico</td><td class='n'>4</td></tr><tr><td>Primera planta</td><td>14/05/2026</td><td>Sobretaula</td><td>Software o error genérico</td><td class='n'>4</td></tr><tr><td>Primera planta</td><td>05/05/2026</td><td>Programari</td><td>Software o error genérico</td><td class='n'>4</td></tr></tbody></table><p class='nota'>… y 92 más (ver la web).</p>
+
+<h2>Tickets duplicados</h2>
+<p class="nota">Mismo equipo, fechas cercanas y descripción con similitud ≥ 75 %.</p>
+<table><thead><tr><th>Equipo</th><th>Planta / oficina</th><th>Original</th><th>Duplicados</th><th>Similitud</th></tr></thead><tbody><tr><td>PC-INF-012</td><td>Planta baixa</td><td>#4275</td><td>#4325</td><td class='n'>100 %</td></tr><tr><td>PC-LOG-015</td><td>Planta baixa</td><td>#4257</td><td>#4274</td><td class='n'>100 %</td></tr><tr><td>PC-MAR-014</td><td>Primera planta</td><td>#4186</td><td>#4214</td><td class='n'>78 %</td></tr><tr><td>PC-DIR-002</td><td>Segona planta</td><td>#4036</td><td>#4078</td><td class='n'>100 %</td></tr><tr><td>PC-MAR-015</td><td>Segona planta</td><td>#3678</td><td>#3693</td><td class='n'>100 %</td></tr><tr><td>PC-COM-003</td><td>Primera planta</td><td>#2762</td><td>#2805</td><td class='n'>77 %</td></tr><tr><td>PC-ADM-018</td><td>Planta baixa</td><td>#2338</td><td>#2353</td><td class='n'>100 %</td></tr><tr><td>PC-COM-001</td><td>Primera planta</td><td>#1434</td><td>#1481</td><td class='n'>100 %</td></tr><tr><td>PC-ADM-003</td><td>Planta baixa</td><td>#1052</td><td>#1076</td><td class='n'>100 %</td></tr><tr><td>PC-DIR-017</td><td>Segona planta</td><td>#424</td><td>#510</td><td class='n'>100 %</td></tr></tbody></table>
+
+<h2>Tickets críticos y altos fuera de SLA</h2>
+<table><thead><tr><th>ID</th><th>Severidad</th><th>Estado</th><th>Planta / oficina</th><th>Descripción</th><th>Abierta</th></tr></thead><tbody><tr><td>#12</td><td><span class='etiqueta' style='--c:#e8590c'>Alta</span></td><td>Pendiente</td><td>Primera planta</td><td>No encèn.</td><td class='n alerta'>33 d 23 h</td></tr><tr><td>#17</td><td><span class='etiqueta' style='--c:#e8590c'>Alta</span></td><td>Pendiente</td><td>Segona planta</td><td>No arrenca l&#x27;ordinador</td><td class='n alerta'>33 d 23 h</td></tr><tr><td>#175</td><td><span class='etiqueta' style='--c:#e8590c'>Alta</span></td><td>Pendiente</td><td>Planta baixa</td><td>L&#x27;ordinador no s&#x27;encén en prémer el botó i no es veu cap senyal d&#x27;engegada.</td><td class='n alerta'>28 d 20 h</td></tr><tr><td>#177</td><td><span class='etiqueta' style='--c:#e8590c'>Alta</span></td><td>Pendiente</td><td>Primera planta</td><td>L&#x27;ordinador no s&#x27;encén en prémer el botó i no es veu cap senyal d&#x27;engegada.</td><td class='n alerta'>28 d 20 h</td></tr><tr><td>#186</td><td><span class='etiqueta' style='--c:#e8590c'>Alta</span></td><td>Pendiente</td><td>Primera planta</td><td>L&#x27;ordinador s&#x27;encén, però el sistema operatiu no arriba a iniciar-se.</td><td class='n alerta'>28 d 20 h</td></tr><tr><td>#187</td><td><span class='etiqueta' style='--c:#e8590c'>Alta</span></td><td>Pendiente</td><td>Segona planta</td><td>L&#x27;ordinador s&#x27;encén, però el sistema operatiu no arriba a iniciar-se.</td><td class='n alerta'>28 d 20 h</td></tr><tr><td>#200</td><td><span class='etiqueta' style='--c:#e8590c'>Alta</span></td><td>Pendiente</td><td>Segona planta</td><td>L&#x27;ordinador s&#x27;encén, però el sistema operatiu no arriba a iniciar-se. S&#x27;ha reiniciat l&#x27;ord</td><td class='n alerta'>28 d 20 h</td></tr><tr><td>#203</td><td><span class='etiqueta' style='--c:#e8590c'>Alta</span></td><td>Pendiente</td><td>Primera planta</td><td>L&#x27;ordinador s&#x27;encén, però el sistema operatiu no arriba a iniciar-se.</td><td class='n alerta'>28 d 20 h</td></tr><tr><td>#278</td><td><span class='etiqueta' style='--c:#e8590c'>Alta</span></td><td>Pendiente</td><td>Planta baixa</td><td>L&#x27;ordinador no s&#x27;encén en prémer el botó i no es veu cap senyal d&#x27;engegada.</td><td class='n alerta'>28 d 20 h</td></tr><tr><td>#314</td><td><span class='etiqueta' style='--c:#e8590c'>Alta</span></td><td>Pendiente</td><td>Segona planta</td><td>L&#x27;ordinador s&#x27;encén, però el sistema operatiu no arriba a iniciar-se. S&#x27;ha reiniciat l&#x27;ord</td><td class='n alerta'>28 d 20 h</td></tr></tbody></table><p class='nota'>… y 236 más (ver la web).</p>
+
+<footer>Informe generado automáticamente a partir del XML y de data/gestion.json. Para guardarlo
+como PDF: Imprimir → «Guardar como PDF».</footer>
+</main>
+</body>
+</html>

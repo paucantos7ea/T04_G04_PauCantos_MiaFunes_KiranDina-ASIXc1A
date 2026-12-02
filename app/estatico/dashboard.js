@@ -1132,7 +1132,7 @@ ${alertas.length ? `<table><thead><tr><th>ID</th><th>Severidad</th><th>Estado</t
         </div>
         <p class="estado-editor" id="r-estado" role="status"></p>
       </form>
-      <p class="nota">Los cambios se guardan en este navegador. Para que los vea todo el mundo, descarga <code>rules.json</code>, súbelo al repositorio y GitHub Pages se republica solo.</p>
+      <p class="nota">Los cambios se guardan en este navegador. Para que los vea todo el mundo, descarga <code>rules.json</code>, súbelo a <code>config/rules.json</code> en el repositorio y GitHub Pages se republica solo.</p>
       <h2 class="seccion-titulo">🧪 Problemas emergentes</h2>
       <p class="nota">Palabras y parejas de palabras frecuentes en las incidencias sin clasificar bien que aún no son palabra clave. Añádelas con ➕ a la lista que elijas.</p>
       ${emergentes.length ? `<label class="lista-titulo">Añadir a la lista <select id="em-destino">${opcionesLista}</select></label>

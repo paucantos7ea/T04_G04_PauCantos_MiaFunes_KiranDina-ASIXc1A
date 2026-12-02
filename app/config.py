@@ -14,12 +14,57 @@ from pathlib import Path
 # Archivos y rutas
 # ══════════════════════════════════════════════════════════════════════════
 
-# Nombres que se buscan automáticamente si no se pasa --file (por orden)
-NOMBRES_XML_DEFECTO: tuple[str, ...] = ("respotes.xml", "incidencies.xml")
-NOMBRE_JSON = "incidencies.json"          # Se guarda junto al XML analizado
-
 # Carpeta raíz del proyecto (la que contiene main.py y la carpeta app/)
-RAIZ_PROYECTO = Path(__file__).resolve().parent.parent
+BASE_DIR = Path(__file__).resolve().parent.parent
+RAIZ_PROYECTO = BASE_DIR
+
+# Carpetas organizativas del proyecto
+CONFIG_DIR = BASE_DIR / "config"
+DATA_DIR = BASE_DIR / "data"
+OUTPUT_DIR = BASE_DIR / "output"
+LOGS_DIR = BASE_DIR / "logs"
+
+CARPETA_CONFIG = CONFIG_DIR
+CARPETA_DATA = DATA_DIR
+CARPETA_OUTPUT = OUTPUT_DIR
+CARPETA_LOGS = LOGS_DIR
+
+# Nombres de archivos estándar
+NOMBRES_XML_DEFECTO: tuple[str, ...] = ("respotes.xml", "incidencies.xml")
+NOMBRE_XML = "incidencies.xml"
+NOMBRE_REGLAS = "rules.json"
+NOMBRE_PINS = "pins.json"
+NOMBRE_GESTION = "gestion.json"
+NOMBRE_JSON = "incidencies.json"
+NOMBRE_XML_LIMPIO = "respotes_limpio.xml"
+NOMBRE_CUARENTENA = "cuarentena.csv"
+NOMBRE_INFORME = "informe_estado.html"
+NOMBRE_AUDITORIA = "audit.log"
+NOMBRE_HTML = "index.html"
+
+# Rutas centralizadas relativas a BASE_DIR
+RUTA_PINS = CONFIG_DIR / NOMBRE_PINS
+RUTA_REGLAS = CONFIG_DIR / NOMBRE_REGLAS
+RUTA_XML = DATA_DIR / NOMBRE_XML
+RUTA_GESTION = DATA_DIR / NOMBRE_GESTION
+RUTA_JSON = OUTPUT_DIR / NOMBRE_JSON
+RUTA_XML_LIMPIO = OUTPUT_DIR / NOMBRE_XML_LIMPIO
+RUTA_CUARENTENA = OUTPUT_DIR / NOMBRE_CUARENTENA
+RUTA_INFORME = OUTPUT_DIR / NOMBRE_INFORME
+RUTA_AUDITORIA = LOGS_DIR / NOMBRE_AUDITORIA
+RUTA_INDEX_HTML = BASE_DIR / NOMBRE_HTML
+
+
+def asegurar_directorios() -> None:
+    """Crea config/, data/, output/ y logs/ automáticamente si no existen."""
+    for carpeta in (CONFIG_DIR, DATA_DIR, OUTPUT_DIR, LOGS_DIR):
+        try:
+            carpeta.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            pass
+
+
+asegurar_directorios()
 
 # ══════════════════════════════════════════════════════════════════════════
 # Límites
@@ -174,20 +219,17 @@ TIPOS_DISPOSITIVO: TablaPatrones = _compilar([
 CATEGORIA_POR_DEFECTO = "Altres"
 
 # ══════════════════════════════════════════════════════════════════════════
-# Reglas editables (rules.json)
+# Reglas editables (config/rules.json)
 # ══════════════════════════════════════════════════════════════════════════
 # Las palabras clave de severidad, las marcas, el léxico técnico y el rango
-# de años NO se programan aquí: viven en rules.json (raíz del proyecto) y se
+# de años NO se programan aquí: viven en config/rules.json y se
 # pueden editar desde la web. Estos son solo los VALORES DE FÁBRICA con los
-# que app/rules.py genera rules.json si no existe.
+# que app/rules.py genera config/rules.json si no existe.
 #
 # Formato de las palabras clave: texto normal, sin tildes ni mayúsculas
 # (se normalizan solas). Se buscan al INICIO de palabra, así "impressor"
 # encaja con impressora/impressores y "lent" con lento/lenta. Las MARCAS se
 # buscan como palabra completa ("acer" no encaja con "acerca").
-
-NOMBRE_REGLAS = "rules.json"
-NOMBRE_GESTION = "gestion.json"
 
 NIVELES = ["Crítica", "Alta", "Media", "Leve"]
 SEVERIDAD_POR_DEFECTO = "Media"   # Sin pistas: mejor no infravalorar

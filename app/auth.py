@@ -6,13 +6,13 @@
 
 Origen de los PINs, por prioridad:
     1. Variables de entorno PIN_CONSULTA y PIN_TECNICO (GitHub Actions / CI).
-    2. pins.json en la raíz del proyecto (se crea con los valores por defecto si falta).
+    2. config/pins.json en la carpeta de configuración (se crea con los valores por defecto si falta).
 
 Seguridad:
     * Comparación en tiempo constante (hmac.compare_digest).
     * Freno de fuerza bruta: tras MAX_FALLOS intentos fallidos en VENTANA_FALLOS
       segundos se rechaza cualquier PIN durante BLOQUEO_S segundos.
-    * pins.json está en .gitignore: el repositorio es público.
+    * config/pins.json está en .gitignore: el repositorio es público.
 """
 
 from __future__ import annotations
@@ -26,9 +26,8 @@ from collections import deque
 from collections.abc import Mapping
 from pathlib import Path
 
-from app.config import RAIZ_PROYECTO
+from app.config import RUTA_PINS
 
-RUTA_PINS = RAIZ_PROYECTO / "pins.json"
 ROL_CONSULTA = "Consultor"
 ROL_TECNICO = "Técnico"
 ROLES = (ROL_CONSULTA, ROL_TECNICO)
@@ -99,6 +98,7 @@ class GestorAuth:
     # ── Configuración ──────────────────────────────────────────────────────
 
     def _crear_por_defecto(self) -> None:
+        self.ruta.parent.mkdir(parents=True, exist_ok=True)
         try:
             with self.ruta.open("x", encoding="utf-8") as fichero:   # "x": nunca pisa uno existente
                 json.dump(PINS_POR_DEFECTO, fichero, indent=2)

@@ -18,12 +18,12 @@ en la tabla S y los registros las referencian por índice, -1 = sin valor):
             reparaciones[[campo, antes, despues, motivo]],
             campos[nombre, valor, nombre, valor, ...]]
 
-La configuración del motor (expresiones regulares, reglas de rules.json,
+La configuración del motor (expresiones regulares, reglas de config/rules.json,
 límites...) también se exporta para que app/estatico/motor.js pueda analizar en
 el navegador otro XML con EXACTAMENTE las mismas reglas.
 
 Pantalla de PIN: la página se abre bloqueada y pide el PIN de Consultor o de
-Técnico (pins.json o PIN_CONSULTA / PIN_TECNICO). En el HTML NO van los PINs,
+Técnico (config/pins.json o PIN_CONSULTA / PIN_TECNICO). En el HTML NO van los PINs,
 solo su SHA-256 con una sal aleatoria. Aun así es una barrera de cortesía, no
 seguridad real: un sitio estático no puede ocultar sus propios datos (van
 embebidos en la página) y un PIN de 4-5 cifras se prueba entero en segundos.
@@ -48,7 +48,7 @@ from app.models import Incidencia
 from app.rules import Reglas, cargar_reglas, validar_datos
 
 CARPETA_ESTATICA = Path(__file__).resolve().parent / "estatico"
-NOMBRE_HTML = "index.html"
+NOMBRE_HTML = cfg.NOMBRE_HTML
 NOMBRE_XML_PUBLICADO = "datos.xml"   # Copia del XML junto a index.html (re-análisis con reglas nuevas)
 MAX_VALOR = 600                 # Caracteres por valor embebido (la basura gigante se recorta)
 ZONA_HORARIA = "Europe/Madrid"  # Hora del sello "Actualizado" (GitHub Actions corre en UTC)
@@ -242,7 +242,8 @@ def generar_html(datos: Analizador, reglas: Reglas, ahora: datetime | None = Non
 def escribir_index(datos: Analizador, reglas: Reglas | None = None,
                    destino: Path | None = None) -> Path:
     """Escribe index.html (de forma atómica) y devuelve su ruta."""
-    destino = Path(destino or cfg.RAIZ_PROYECTO / NOMBRE_HTML)
+    destino = Path(destino or cfg.RUTA_INDEX_HTML)
+    destino.parent.mkdir(parents=True, exist_ok=True)
     html = generar_html(datos, reglas or cargar_reglas())
     temporal = destino.with_name(destino.name + ".tmp")
     try:
