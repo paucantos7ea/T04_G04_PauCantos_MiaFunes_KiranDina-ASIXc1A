@@ -154,6 +154,11 @@ def datos_embebidos(datos: Analizador, reglas: Reglas, ahora: datetime | None = 
     s = _Tabla()
     registros = [_registro(inc, s) for inc in datos.todas]
     r = datos.resumen
+    marcas = [
+        [marca, n]
+        for marca, n in datos.ranking_marcas()
+        if marca and marca.strip() and marca.strip().lower() not in cfg.VALORES_NULOS
+    ]
     return {
         "meta": {
             "generado": f"{ahora:%d/%m/%Y %H:%M}",
@@ -168,6 +173,7 @@ def datos_embebidos(datos: Analizador, reglas: Reglas, ahora: datetime | None = 
         "niveles": list(cfg.NIVELES),
         "estados": list(cfg.ESTADOS_GESTION),
         "seguimiento": _estados_iniciales(seguimiento),
+        "marcas": marcas,
         "S": s.cadenas,
         "I": registros,
     }

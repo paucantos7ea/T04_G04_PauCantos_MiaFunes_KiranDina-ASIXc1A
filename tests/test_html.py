@@ -106,8 +106,13 @@ def test_html_autocontenido_y_simplificado(casos, reglas):
     assert "Panel de Incidencias IT" in html
     assert "Actualizado: 19/11/2026 10:30" in html
     assert 'name="viewport"' in html
+    assert 'id="btn-exportar-json"' in html
+    assert 'id="val-exportar-json"' in html
     assert 'id="btn-imprimir"' in html
     assert 'id="descargar-cuarentena"' in html
+    assert "4 gráficos" in html
+    for canvas_id in ("g-validez", "g-gravedad", "g-equipos", "g-marcas"):
+        assert f'id="{canvas_id}"' in html
 
     # Exactamente 3 acordeones claros (gráficos abierto por defecto)
     assert '<details class="acordeon" id="acc-graficos" open>' in html
@@ -133,6 +138,8 @@ def test_datos_embebidos_coinciden(casos, reglas):
     assert carga["meta"]["anomalas"] == casos.resumen.anomalas
     assert carga["meta"]["criticas"] == casos.resumen.por_severidad.get("Crítica", 0)
     assert carga["seguimiento"] == {"1": "En curso"}
+    assert carga["marcas"] == [[m, n] for m, n in casos.ranking_marcas()]
+    assert all(m and n > 0 for m, n in carga["marcas"])
 
     S = carga["S"]
     validas = [S[r[0]] for r in carga["I"] if r[1]]
@@ -245,18 +252,25 @@ ARNES_PANEL = r"""
     r.kpis = [...document.querySelectorAll("#kpis .kpi-etiqueta")].map((e) => e.textContent);
     const accs = [...document.querySelectorAll("details.acordeon")];
     r.acordeones = accs.map((a) => [a.id, a.open]);
+    r.graficos = [...document.querySelectorAll("#acc-graficos canvas")].map((c) => c.id);
+    r.badgeGraficos = document.getElementById("badge-graficos").textContent;
 
     // Abrir válidas y comprobar paginación de 10 en 10
     document.getElementById("acc-validas").open = true;
     r.valFilasPag1 = document.querySelectorAll("#val-lista tbody tr").length;
     r.valContador = document.getElementById("val-contador").textContent;
 
-    // Cambiar estado en Modo Técnico y filtrar por estado
+    // Cambiar estado en Modo Técnico y comprobar exportación JSON actualizada
     const sel = document.querySelector("#val-lista select[data-estado-id]");
     const idEditado = sel.dataset.estadoId;
     sel.value = "Resuelta";
     sel.dispatchEvent(new Event("change", { bubbles: true }));
     r.estadoGuardado = window.Dashboard.estadoDe(idEditado);
+    const jsonTexto = window.Dashboard.incidenciesJsonTexto();
+    const jsonDatos = JSON.parse(jsonTexto);
+    r.jsonCantidad = jsonDatos.length;
+    r.jsonFormateado = jsonTexto.includes("\n  {");
+    r.jsonEstadoEditado = (jsonDatos.find((x) => x.id === idEditado) || {}).estado;
 
     const fEst = document.getElementById("val-estado");
     fEst.value = "Resuelta";
@@ -304,9 +318,14 @@ def test_panel_simplificado_en_el_navegador(casos, reglas, tmp_path):
     assert r["listo"] == "1"
     assert r["kpis"] == ["Total leídas", "Incidencias válidas", "Descartadas (Anomalías)", "Críticas"]
     assert r["acordeones"] == [["acc-graficos", True], ["acc-validas", False], ["acc-anomalias", False]]
+    assert r["graficos"] == ["g-validez", "g-gravedad", "g-equipos", "g-marcas"]
+    assert r["badgeGraficos"] == "4 gráficos"
     assert r["valFilasPag1"] == 10
     assert "Mostrando 1–10 de" in r["valContador"]
     assert r["estadoGuardado"] == "Resuelta"
+    assert r["jsonCantidad"] == casos.resumen.validas
+    assert r["jsonFormateado"] is True
+    assert r["jsonEstadoEditado"] == "Resuelta"
     assert r["filtradasResueltas"] == 1
     assert r["filtradasCriticas"] == casos.resumen.por_severidad.get("Crítica", 0)
     assert r["anomFilas"] == 10

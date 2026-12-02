@@ -58,11 +58,11 @@ GitHub Pages solo sirve archivos estáticos: `python3 main.py --html` ejecuta el
 
 La interfaz web (**Panel de Incidencias IT**) muestra únicamente lo esencial, en español claro y sin recargar la pantalla:
 
-- **Cabecera limpia**: título **`Panel de Incidencias IT`**, fecha de última actualización, selector de tema **`☀️ Claro / 🌙 Oscuro`** (Claro por defecto), botón **`🖨️ Exportar PDF / Imprimir`** (vista optimizada para impresión) y acceso/salida por PIN.
+- **Cabecera limpia**: título **`Panel de Incidencias IT`**, fecha de última actualización, selector de tema **`☀️ Claro / 🌙 Oscuro`** (Claro por defecto), botón **`⬇️ Exportar JSON`** (`incidencies.json`), botón **`🖨️ Exportar PDF / Imprimir`** (vista optimizada para impresión) y acceso/salida por PIN.
 - **4 tarjetas KPI siempre visibles**: `Total leídas`, `Incidencias válidas` (con %), `Descartadas (Anomalías)` (con %) y `Críticas`.
 - **3 secciones desplegables (acordeones)**:
-  1. **`📊 Gráficos resumen`** *(abierto por defecto)* — 3 gráficos claros con `Chart.js`: **Válidas vs. Descartadas** (donut), **Incidencias por gravedad** (`Crítica`, `Alta`, `Media`, `Leve`) y **Equipos con más incidencias** (barras horizontales).
-  2. **`✅ Listado de incidencias válidas`** — buscador simple, filtros por **Gravedad** y **Estado**, tabla en PC / tarjetas en móvil paginada de 10 en 10 (`Anterior` / `Siguiente`) y edición de estado (`Pendiente`, `En curso`, `Resuelta`) en **Modo Técnico**.
+  1. **`📊 Gráficos resumen`** *(abierto por defecto, cuadrícula 2×2 en escritorio)* — 4 gráficos claros con `Chart.js`: **Válidas vs. Descartadas** (donut), **Incidencias por gravedad** (`Crítica`, `Alta`, `Media`, `Leve`), **Equipos con más incidencias** (barras horizontales) y **Marcas con más incidencias** (barras horizontales con marcas reales detectadas).
+  2. **`✅ Listado de incidencias válidas`** — buscador simple, filtros por **Gravedad** y **Estado**, botón **`⬇️ Exportar JSON`**, tabla en PC / tarjetas en móvil paginada de 10 en 10 (`Anterior` / `Siguiente`) y edición de estado (`Pendiente`, `En curso`, `Resuelta`) en **Modo Técnico**.
   3. **`⚠️ Incidencias descartadas (Anomalías)`** — buscador, filtro por **Motivo del descarte**, botón **`⬇️ Descargar CSV`** (`cuarentena.csv`), tabla paginada de 10 en 10 y modal **`Ver detalle`** con el motivo del descarte y el contenido original del XML.
 
 ### Acceso por PIN y roles

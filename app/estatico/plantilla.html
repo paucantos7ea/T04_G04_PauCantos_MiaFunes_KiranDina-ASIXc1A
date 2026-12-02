@@ -45,6 +45,7 @@ try { if (localStorage.getItem("panel-it-tema") === "oscuro") document.documentE
         <button type="button" data-tema="claro" aria-pressed="true">☀️ Claro</button>
         <button type="button" data-tema="oscuro" aria-pressed="false">🌙 Oscuro</button>
       </div>
+      <button class="boton boton-secundario" id="btn-exportar-json" type="button" title="Descargar todas las incidencias válidas en formato JSON">⬇️ Exportar JSON</button>
       <button class="boton boton-secundario" id="btn-imprimir" type="button">🖨️ Exportar PDF / Imprimir</button>
       <span class="sesion" id="sesion" hidden>
         <span class="insignia-rol" id="rol-activo"></span>
@@ -69,7 +70,7 @@ try { if (localStorage.getItem("panel-it-tema") === "oscuro") document.documentE
           <span>Gráficos resumen</span>
         </span>
         <span class="acordeon-meta">
-          <span class="acordeon-badge" id="badge-graficos">3 gráficos</span>
+          <span class="acordeon-badge" id="badge-graficos">4 gráficos</span>
           <span class="acordeon-flecha" aria-hidden="true">▾</span>
         </span>
       </summary>
@@ -85,10 +86,15 @@ try { if (localStorage.getItem("panel-it-tema") === "oscuro") document.documentE
             <p class="subtitulo">Distribución de las incidencias válidas</p>
             <div class="lienzo"><canvas id="g-gravedad"></canvas></div>
           </article>
-          <article class="tarjeta-grafico ancha">
+          <article class="tarjeta-grafico">
             <h2>Equipos con más incidencias</h2>
-            <p class="subtitulo">Top equipos y dispositivos con mayor número de avisos</p>
-            <div class="lienzo alto"><canvas id="g-equipos"></canvas></div>
+            <p class="subtitulo">Dispositivos con mayor número de avisos</p>
+            <div class="lienzo"><canvas id="g-equipos"></canvas></div>
+          </article>
+          <article class="tarjeta-grafico">
+            <h2>Marcas con más incidencias</h2>
+            <p class="subtitulo">Marcas reales detectadas en incidencias válidas</p>
+            <div class="lienzo"><canvas id="g-marcas"></canvas></div>
           </article>
         </div>
         <p class="aviso-suave" id="sin-graficos" hidden>No se pudo cargar Chart.js (sin conexión a internet). Los listados siguen funcionando con normalidad.</p>
@@ -124,6 +130,7 @@ try { if (localStorage.getItem("panel-it-tema") === "oscuro") document.documentE
             <option value="Resuelta">Resuelta</option>
           </select>
           <button class="boton boton-discreto" id="val-limpiar" type="button">Limpiar</button>
+          <button class="boton boton-discreto" id="val-exportar-json" type="button" title="Descargar incidencias válidas en formato JSON">⬇️ Exportar JSON</button>
         </div>
         <p class="contador" id="val-contador"></p>
         <div id="val-lista"></div>

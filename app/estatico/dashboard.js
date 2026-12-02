@@ -221,13 +221,46 @@
     ST.graficos.equipos = new Chart($("#g-equipos"), {
       type: "bar",
       data: {
-        labels: top.map(([etiqueta]) => (etiqueta.length > 34 ? etiqueta.slice(0, 33) + "…" : etiqueta)),
+        labels: top.map(([etiqueta]) => (etiqueta.length > 30 ? etiqueta.slice(0, 29) + "…" : etiqueta)),
         datasets: [{
           label: "Incidencias",
           data: top.map(([, n]) => n),
           backgroundColor: "#2563eb",
           borderRadius: 6,
-          maxBarThickness: 28,
+          maxBarThickness: 26,
+        }],
+      },
+      options: {
+        indexAxis: "y",
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { beginAtZero: true, ticks: { color: pal.texto, precision: 0 }, grid: { color: pal.rejilla } },
+          y: { ticks: { color: pal.texto }, grid: { display: false } },
+        },
+      },
+    });
+
+    // 4. Marcas con más incidencias (Barras horizontales — solo marcas reales)
+    const marcasFuente = Array.isArray(D.marcas) && D.marcas.length
+      ? D.marcas
+      : [...VALIDAS.reduce((acc, r) => {
+          if (r.marca) acc.set(r.marca, (acc.get(r.marca) || 0) + 1);
+          return acc;
+        }, new Map()).entries()].sort((a, b) => b[1] - a[1]);
+    const topMarcas = marcasFuente.slice(0, 8);
+
+    ST.graficos.marcas = new Chart($("#g-marcas"), {
+      type: "bar",
+      data: {
+        labels: topMarcas.length ? topMarcas.map(([m]) => m) : ["Sin marcas detectadas"],
+        datasets: [{
+          label: "Incidencias",
+          data: topMarcas.length ? topMarcas.map(([, n]) => n) : [0],
+          backgroundColor: "#0891b2",
+          borderRadius: 6,
+          maxBarThickness: 26,
         }],
       },
       options: {
@@ -464,7 +497,35 @@
     };
   }
 
-  // ── Descarga de cuarentena.csv ──────────────────────────────────────────
+  // ── Descarga de incidencies.json y cuarentena.csv ───────────────────────
+  function descargarArchivo(nombre, contenido, tipoMime) {
+    const url = URL.createObjectURL(new Blob([contenido], { type: `${tipoMime};charset=utf-8` }));
+    const a = Object.assign(document.createElement("a"), { href: url, download: nombre });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+
+  function incidenciesJsonTexto() {
+    const registros = VALIDAS.map((r) => {
+      const fila = { id: r.id };
+      for (const [nombre, valor] of r.campos) {
+        fila[nombre] = valor ?? "";
+      }
+      fila.gravedad = r.sev;
+      fila.categoria = r.cat;
+      fila.marca = r.marca;
+      fila.estado = estadoDe(r.id);
+      return fila;
+    });
+    return JSON.stringify(registros, null, 2) + "\n";
+  }
+
+  function descargarJson() {
+    descargarArchivo("incidencies.json", incidenciesJsonTexto(), "application/json");
+  }
+
   function csvCelda(valor) {
     const t = String(valor ?? "");
     return /[",\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
@@ -490,13 +551,7 @@
 
   function descargarCsv() {
     const objetivo = ST.anomFiltradas.length ? ST.anomFiltradas : ANOMALAS;
-    const texto = cuarentenaCsvTexto(objetivo);
-    const url = URL.createObjectURL(new Blob([texto], { type: "text/csv;charset=utf-8" }));
-    const a = Object.assign(document.createElement("a"), { href: url, download: "cuarentena.csv" });
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    descargarArchivo("cuarentena.csv", cuarentenaCsvTexto(objetivo), "text/csv");
   }
 
   // ── Modal de detalle de anomalía ────────────────────────────────────────
@@ -546,10 +601,12 @@
     if (btn) aplicarTema(btn.dataset.tema);
   });
 
-  // ── Exportar PDF / Imprimir ─────────────────────────────────────────────
+  // ── Exportar PDF / Imprimir y Exportar JSON ─────────────────────────────
   $("#btn-imprimir").addEventListener("click", () => {
     window.print();
   });
+  $("#btn-exportar-json").addEventListener("click", descargarJson);
+  $("#val-exportar-json").addEventListener("click", descargarJson);
 
   // ── Eventos de filtros, acordeones y estados ────────────────────────────
   $("#acc-graficos").addEventListener("toggle", (e) => {
@@ -613,6 +670,7 @@
     ANOMALAS,
     ponerRol,
     redimensionarGraficos,
+    incidenciesJsonTexto,
     cuarentenaCsvTexto,
     estadoDe,
   };

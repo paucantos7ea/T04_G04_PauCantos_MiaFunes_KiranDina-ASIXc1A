@@ -180,3 +180,19 @@ def test_creacion_automatica_de_carpetas_al_guardar(analizar, tmp_path):
     assert exporter.guardar_xml_limpio(datos.validas, tmp_path / "out" / "limpio.xml").is_file()
     assert exporter.guardar_cuarentena_csv(datos.anomalas, tmp_path / "out" / "c.csv").is_file()
     assert exporter.guardar_informe_estado(datos, ruta=tmp_path / "out" / "inf.html").is_file()
+
+
+def test_exportacion_json_sobrescribir_y_fusionar_sin_duplicados(analizar, tmp_path):
+    from app.exporter import escribir_json, fusionar, leer_json_existente, registros_json
+
+    ruta_json = tmp_path / "output" / "incidencies.json"
+    d1 = analizar(inc("1"), inc("2", desc="No funciona el monitor"))
+    escribir_json(ruta_json, registros_json(d1.validas))
+    assert [r["id"] for r in leer_json_existente(ruta_json)] == ["1", "2"]
+
+    # Añadir solo las nuevas evitando duplicados por ID
+    d2 = analizar(inc("2", desc="No funciona el monitor"), inc("3", desc="Teclat trencat"))
+    total, anadidas = fusionar(leer_json_existente(ruta_json), registros_json(d2.validas))
+    assert anadidas == 1
+    escribir_json(ruta_json, total)
+    assert [r["id"] for r in leer_json_existente(ruta_json)] == ["1", "2", "3"]
